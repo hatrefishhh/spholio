@@ -13,7 +13,7 @@ export const supabase = createClient(
   supabaseKey,
   {
     auth: {
-      storage: localStorage,
+      storage: globalThis.localStorage,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
