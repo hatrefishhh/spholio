@@ -41,11 +41,13 @@ export function createStyles(c: Palette) {
       marginBottom: 12,
     },
     brandTitle: {
+      fontWeight: "700",
       fontSize: 35,
       color: c.text,
       lineHeight: 50,
     },
     title: {
+      fontWeight: "700",
       fontSize: 28,
       lineHeight: 41,
       color: c.text,
@@ -148,12 +150,14 @@ export function createStyles(c: Palette) {
       textAlignVertical: "top",
     },
     sectionHeader: {
+      fontWeight: "700",
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
       marginBottom: 16,
     },
     sectionTitle: {
+      fontWeight: "700",
       fontSize: 19,
       color: c.text,
     },
@@ -167,12 +171,14 @@ export function createStyles(c: Palette) {
     note: {
       borderRadius: 0,
       padding: 18,
-      borderTopWidth: 1,    // 上方分隔線
-      borderBottomWidth: 1, // 下方分隔線
-      borderWidth: 1,
+      borderWidth: 0,       
+      borderTopWidth: 0.25,    
+      borderBottomWidth: 0.25, 
       borderColor: c.border,
+      paddingHorizontal: 22,
     },
     noteHeader: {
+      fontWeight: "700",
       flexDirection: "row",
       alignItems: "center",
       marginBottom: 10,
@@ -201,6 +207,7 @@ export function createStyles(c: Palette) {
       flex: 1,
     },
     authorName: {
+      fontWeight: "700",
       fontSize: 14,
       color: c.text,
     },
@@ -214,13 +221,6 @@ export function createStyles(c: Palette) {
       lineHeight: 25,
       color: c.text,
     },
-    /*noteFooter: {
-      flexDirection: "row",
-      marginTop: 20,
-      paddingTop: 4,
-      borderTopWidth: 1,
-      borderTopColor: c.border,
-    },*/
     likeButton: {
       flexDirection: "row",
       alignItems: "center",
@@ -251,6 +251,7 @@ export function createStyles(c: Palette) {
     // PROFILE
     // ------------------------------------
     profileCard: {
+      fontWeight: "700",
       borderWidth: 1,
       borderColor: c.border,
       borderRadius: 8,
@@ -288,6 +289,7 @@ export function createStyles(c: Palette) {
       marginBottom: 14,
     },
     profileName: {
+      fontWeight: "700",
       fontSize: 21,
       color: c.text,
     },
@@ -336,6 +338,34 @@ export function createStyles(c: Palette) {
     },
     activeTabText: {
       color: c.accent,
+    },
+    composerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 16,
+    },
+    composerInput: {
+      flex: 1, // 使用按鈕以外的剩餘寬度
+      minHeight: 44,
+      paddingVertical: 10,
+      paddingHorizontal: 0,
+      fontSize: 14,
+      color: c.text,
+    },
+    publishButton: {
+      flexShrink: 0,
+      paddingHorizontal: 16,
+      paddingVertical: 9,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: "transparent",
+    },
+    publishButtonText: {
+      color: c.text,
+      fontSize: 14,
+      fontWeight: "700",
     },
   });
 }
