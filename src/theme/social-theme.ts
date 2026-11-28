@@ -14,7 +14,6 @@ export type Palette={
   accentSoft: string;
   border: string;
   heart: string;
-  heartSoft: string;
   placeholder: string;
   button: string;
   buttonText: string;
@@ -27,23 +26,21 @@ export const LIGHT: Palette={
   accent: "#5B6655",
   accentSoft: "#E9EDE7",
   border: "#EAE6DE",
-  heart: "#A65E58",
-  heartSoft: "#F9ECEA",
+  heart: "#c02516",
   placeholder: "#AAA59A",
   button: "#26231E",
   buttonText: "#FFFFFF",
 };
 export const DARK: Palette={
   background: "#151816",
-  card: "#242924",
+  card: "#141416",
   text: "#F1EFE8",
-  muted: "#B4B9B0",
-  accent: "#A7B99D",
+  muted: "#b0b0b9",
+  accent: "#ffffff",
   accentSoft: "#30382F",
-  border: "#353D35",
-  heart: "#E6A09B",
-  heartSoft: "#382B2C",
-  placeholder: "#858F84",
+  border: "#36353d",
+  heart: "#c02516",
+  placeholder: "#b8b8b8",
   button: "#DEE6D7",
   buttonText: "#1B211B",
 };

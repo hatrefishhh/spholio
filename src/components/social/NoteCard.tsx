@@ -66,12 +66,9 @@ export function NoteCard({ item, userId, avatarPaths, likedNotes, likingId, dele
         {item.text}
       </Text>
       {/* LIKE BUTTON */}
-      <View style={styles.noteFooter}>
+      <View>
         <TouchableOpacity
-          style={[
-            styles.likeButton,
-            isLiked&&styles.likedButton,
-          ]}
+          style={styles.likeButton}
           onPress={() => toggleLike(item.id)}
           disabled={likingId!==null}
           accessibilityLabel={

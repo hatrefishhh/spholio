@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { FONTS, type Palette } from './social-theme';
+import { type Palette } from './social-theme';
 export function createStyles(c: Palette) {
   return StyleSheet.create({
     center: {
@@ -35,39 +35,33 @@ export function createStyles(c: Palette) {
       marginTop: 25,
     },
     eyebrow: {
-      fontFamily: FONTS.semibold,
       fontSize: 10,
       color: c.accent,
       letterSpacing: 1.5,
       marginBottom: 12,
     },
     brandTitle: {
-      fontFamily: FONTS.bold,
       fontSize: 35,
       color: c.text,
       lineHeight: 50,
     },
     title: {
-      fontFamily: FONTS.bold,
       fontSize: 28,
       lineHeight: 41,
       color: c.text,
     },
     subtitle: {
-      fontFamily: FONTS.regular,
       fontSize: 13,
       color: c.muted,
       marginTop: 9,
       marginBottom: 24,
     },
     label: {
-      fontFamily: FONTS.semibold,
       fontSize: 12,
       color: c.text,
       marginBottom: 9,
     },
     textField: {
-      fontFamily: FONTS.regular,
       backgroundColor: c.card,
       color: c.text,
       borderWidth: 1,
@@ -89,7 +83,6 @@ export function createStyles(c: Palette) {
       marginBottom: 16,
     },
     primaryButtonText: {
-      fontFamily: FONTS.semibold,
       color: c.buttonText,
       fontSize: 14,
     },
@@ -97,7 +90,6 @@ export function createStyles(c: Palette) {
       opacity: 0.5,
     },
     switchText: {
-      fontFamily: FONTS.regular,
       color: c.accent,
       fontSize: 12,
       textAlign: "center",
@@ -110,13 +102,14 @@ export function createStyles(c: Palette) {
       flex: 1,
     },
     listContent: {
-      paddingHorizontal: 22,
+      paddingHorizontal: 0,
       paddingTop: 22,
       paddingBottom: 30,
       flexGrow: 1,
     },
     headerContent: {
       marginBottom: 2,
+      paddingHorizontal: 22,
     },
     headingRow: {
       flexDirection: "row",
@@ -144,12 +137,11 @@ export function createStyles(c: Palette) {
       marginBottom: 12,
     },
     postInput: {
-      fontFamily: FONTS.regular,
       backgroundColor: c.card,
       color: c.text,
       borderWidth: 1,
       borderColor: c.border,
-      borderRadius: 14,
+      borderRadius: 8,
       padding: 16,
       minHeight: 95,
       fontSize: 14,
@@ -162,12 +154,10 @@ export function createStyles(c: Palette) {
       marginBottom: 16,
     },
     sectionTitle: {
-      fontFamily: FONTS.bold,
       fontSize: 19,
       color: c.text,
     },
     sectionCount: {
-      fontFamily: FONTS.regular,
       fontSize: 11,
       color: c.muted,
     },
@@ -175,17 +165,17 @@ export function createStyles(c: Palette) {
     // POST CARD
     // ------------------------------------
     note: {
-      backgroundColor: c.card,
-      borderRadius: 16,
+      borderRadius: 0,
       padding: 18,
-      marginBottom: 14,
+      borderTopWidth: 1,    // 上方分隔線
+      borderBottomWidth: 1, // 下方分隔線
       borderWidth: 1,
       borderColor: c.border,
     },
     noteHeader: {
       flexDirection: "row",
       alignItems: "center",
-      marginBottom: 16,
+      marginBottom: 10,
     },
     avatar: {
       width: 40,
@@ -197,7 +187,6 @@ export function createStyles(c: Palette) {
       marginRight: 12,
     },
     avatarText: {
-      fontFamily: FONTS.bold,
       fontSize: 17,
       color: c.accent,
     },
@@ -212,43 +201,36 @@ export function createStyles(c: Palette) {
       flex: 1,
     },
     authorName: {
-      fontFamily: FONTS.semibold,
       fontSize: 14,
       color: c.text,
     },
     time: {
-      fontFamily: FONTS.regular,
       fontSize: 10,
       color: c.muted,
       marginTop: 5,
     },
     noteText: {
-      fontFamily: FONTS.regular,
       fontSize: 14,
       lineHeight: 25,
       color: c.text,
     },
-    noteFooter: {
+    /*noteFooter: {
       flexDirection: "row",
-      marginTop: 18,
-      paddingTop: 12,
+      marginTop: 20,
+      paddingTop: 4,
       borderTopWidth: 1,
       borderTopColor: c.border,
-    },
+    },*/
     likeButton: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: c.background,
-      borderRadius: 22,
-      paddingHorizontal: 13,
-      paddingVertical: 8,
+      borderRadius: 8,
+      paddingLeft: 0,      
+      paddingRight: 13,
+      paddingVertical: 4,
       gap: 7,
     },
-    likedButton: {
-      backgroundColor: c.heartSoft,
-    },
     likeCount: {
-      fontFamily: FONTS.semibold,
       fontSize: 12,
       color: c.muted,
     },
@@ -261,7 +243,6 @@ export function createStyles(c: Palette) {
       gap: 15,
     },
     empty: {
-      fontFamily: FONTS.regular,
       fontSize: 12,
       color: c.muted,
       textAlign: "center",
@@ -270,10 +251,9 @@ export function createStyles(c: Palette) {
     // PROFILE
     // ------------------------------------
     profileCard: {
-      backgroundColor: c.card,
       borderWidth: 1,
       borderColor: c.border,
-      borderRadius: 18,
+      borderRadius: 8,
       alignItems: "center",
       padding: 24,
       marginTop: 22,
@@ -289,7 +269,6 @@ export function createStyles(c: Palette) {
       marginBottom: 14,
     },
     profileAvatarText: {
-      fontFamily: FONTS.bold,
       fontSize: 30,
       color: c.accent,
     },
@@ -304,24 +283,20 @@ export function createStyles(c: Palette) {
       backgroundColor: c.accentSoft,
     },
     changePhotoText: {
-      fontFamily: FONTS.semibold,
       fontSize: 12,
       color: c.accent,
       marginBottom: 14,
     },
     profileName: {
-      fontFamily: FONTS.bold,
       fontSize: 21,
       color: c.text,
     },
     profileEmail: {
-      fontFamily: FONTS.regular,
       fontSize: 11,
       color: c.muted,
       marginTop: 6,
     },
     profileCount: {
-      fontFamily: FONTS.regular,
       fontSize: 12,
       color: c.muted,
       marginTop: 18,
@@ -334,7 +309,6 @@ export function createStyles(c: Palette) {
       paddingVertical: 7,
     },
     logoutText: {
-      fontFamily: FONTS.semibold,
       fontSize: 12,
       color: c.heart,
     },
@@ -357,12 +331,10 @@ export function createStyles(c: Palette) {
       paddingVertical: 5,
     },
     tabText: {
-      fontFamily: FONTS.regular,
       fontSize: 11,
       color: c.muted,
     },
     activeTabText: {
-      fontFamily: FONTS.semibold,
       color: c.accent,
     },
   });
