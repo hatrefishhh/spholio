@@ -3,6 +3,7 @@
 
 整理日期：2026-11-30  
 專案定位：課程專題、非營利、暫不公開上架。
+測試環境與條件：Windows電腦開發(vscode)、blender建模、用expo go編譯到iphone上檢視、串接spotify Web API or last.fm API
 
 ## 1. 核心方向
 
@@ -28,26 +29,7 @@
 | src/theme | 社群主題與樣式 |
 | lib/supabase.ts | Supabase 連線模組 |
 
-根目錄同時有 package-lock.json 和 yarn.lock。開始平行開發前先統一套件管理器；若選 npm，由一個專門 PR 整理鎖檔，不要各自混用 npm／yarn，或為了修錯自行刪鎖檔、升級全部套件。
-
 依據：[package.json](https://github.com/hatrefishhh/spholio/blob/main/package.json)、[src](https://github.com/hatrefishhh/spholio/tree/main/src)、[repo 根目錄](https://github.com/hatrefishhh/spholio)、[AGENTS.md](https://github.com/hatrefishhh/spholio/blob/main/AGENTS.md)。
-
-### 目前專案大致執行架構
-
-flowchart TD
-    A["Expo／React Native App"] --> B["Expo Router：畫面入口"]
-    B --> C["AppScreen：判斷登入狀態"]
-    C --> D["登入／註冊"]
-    C --> E["首頁／個人頁"]
-    E --> F["Hooks：管理資料與操作"]
-    D --> G["Services：向雲端讀寫"]
-    F --> G
-    G --> H["Supabase Auth：帳號"]
-    G --> I["Postgres：貼文、個人資料、按讚"]
-    G --> J["Storage：頭像圖片"]
-    I --> K["Realtime：資料變更通知"]
-    K -->|"重新取得資料並更新畫面"| F
-
     
 ## 3. 即時 3D 技術方面
 
