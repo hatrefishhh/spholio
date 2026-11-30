@@ -23,7 +23,7 @@ src/features/album-club/
 └── services/album-club-service.ts # 讀取、儲存資料庫資料
 ```
 
-目前 `AlbumClubScreen.tsx` 是空白骨架，直接在這個檔案寫主畫面並提供 `export default`，整合者會把它接到 `src/app/album-club.tsx`。其他檔案是建議新增的，可依需要增減，不必全部建立。上面這些檔案都是建議，叫ai照這個架構寫應該沒問題。
+目前 `AlbumClubScreen.tsx` 是空白骨架，直接在這個檔案寫主畫面並提供 `export default`，整合者會把它接到 `src/app/album-club.tsx`。其他檔案是建議新增的，可依需要增減，不必全部建立。上面這些檔案都是建議還沒有實際建立，叫ai照這個架構寫應該沒問題。
 
 開發功能要求：討論活動至少 72 小時後截止。截止前只能看到自己的心得，截止後活動成員才可以看別人的心得，原心得不能再修改，主辦人也不能任意提早截止。
 不能只用前端把心得藏起來；要跟整合者一起設定 Supabase 權限（RLS）和伺服器時間，避免別人提前從 API 讀到內容。用兩個測試帳號確認權限。
