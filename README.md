@@ -1,11 +1,8 @@
 # spholio
 1151商管程式設計期末專案
-# Spholio：團隊開發與整合建議
 
 整理日期：2026-11-30  
-Repo：https://github.com/hatrefishhh/spholio  
 專案定位：課程專題、非營利、暫不公開上架。
-
 
 ## 1. 核心方向
 
