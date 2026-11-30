@@ -86,13 +86,13 @@ React Three Fiber 官方支援 React Native，底層使用 expo-gl 與 expo-asse
 
 ~~~text
 main                         隨時可以示範
-├─ feat/room-model-loader
-├─ feat/room-decoration-slots
-├─ feat/album-club-submit
-├─ feat/album-club-reveal
-├─ feat/daily-song-represent
-├─ feat/monthly-card
-└─ art/room-basic-assets
+├─ feat/GenreRoom-model-loader
+├─ feat/GenreRoom-decoration-slots
+├─ feat/AlbumClub-submit
+├─ feat/AlbumClub-reveal
+├─ feat/DailySpholio-represent
+├─ feat/DailySpholio-monthlycard
+└─ art/GenreRoom-basic-assets
 ~~~
 每個分支只做一件可驗收的事情。
 
