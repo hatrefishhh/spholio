@@ -1,5 +1,5 @@
-export const APP_NAME="testing";
-export const THEME_KEY="piyan party";
+export const APP_NAME="Spholio";
+export const THEME_KEY="default";
 export const FONTS={
   regular: "NotoSerif_400Regular",
   semibold: "NotoSerif_600SemiBold",
@@ -25,7 +25,7 @@ export const LIGHT: Palette={
   muted: "#808080",
   accent: "#666666",
   accentSoft: "#eeeeee",
-  border: "#ededec",
+  border: "#000000",
   heart: "#c02516",
   placeholder: "#a9a9a9",
   button: "#26231E",
