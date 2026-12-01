@@ -1,29 +1,30 @@
 import { NoteCard } from '@/components/social/NoteCard';
 import { ThemeButton } from '@/components/social/ThemeButton';
-import { useSocial } from '@/hooks/use-social';
+import type { useSocial } from '@/hooks/use-social';
 import { APP_NAME } from '@/theme/social-theme';
-import type { SocialProps } from '@/types/social';
+import type { SocialProps, Tab } from '@/types/social';
 import { Ionicons } from "@expo/vector-icons";
 import {
   FlatList,
   Text,
-  TouchableOpacity,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FeedHeader } from './FeedHeader';
 import { ProfileHeader } from './ProfileHeader';
 export function SocialScreen({
+  model: sharedModel,
+  tab,
   session,
   darkMode,
   toggleTheme,
   colors,
   styles,
-}: SocialProps) {
-  const model=useSocial(session);
-  const { tab, setTab, avatarPaths, likedNotes, likingId, refreshing, refreshNotes, visibleNotes }=model;
+}: SocialProps & { model: ReturnType<typeof useSocial>; tab: Tab }) {
+  const model = { ...sharedModel, visibleNotes: tab === "home" ? sharedModel.notes : sharedModel.notes.filter((note) => note.user_id === session.user.id) };
+  const { avatarPaths, likedNotes, likingId, refreshing, refreshNotes, visibleNotes }=model;
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* =====================================
           FULLY SCROLLABLE PAGE
           Header, composer, section title,
@@ -110,67 +111,6 @@ export function SocialScreen({
           </View>
         }
       />
-      {/* =====================================
-          FIXED BOTTOM NAVIGATION
-          This is OUTSIDE FlatList,
-          so it stays visible.
-          ===================================== */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={styles.tabButton}
-          onPress={() => setTab("home")}
-          accessibilityLabel="Home"
-        >
-          <Ionicons
-            name={
-              tab==="home"
-                ? "home"
-                :"home-outline"
-            }
-            size={24}
-            color={
-              tab==="home"
-                ? colors.accent
-                :colors.muted
-            }
-          />
-          <Text
-            style={[
-              styles.tabText,
-              tab==="home"&&styles.activeTabText,
-            ]}
-          >
-            Home
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.tabButton}
-          onPress={() => setTab("profile")}
-          accessibilityLabel="Profile"
-        >
-          <Ionicons
-            name={
-              tab==="profile"
-                ? "person"
-                :"person-outline"
-            }
-            size={24}
-            color={
-              tab==="profile"
-                ? colors.accent
-                :colors.muted
-            }
-          />
-          <Text
-            style={[
-              styles.tabText,
-              tab==="profile"&&styles.activeTabText,
-            ]}
-          >
-            Profile
-          </Text>
-        </TouchableOpacity>
-      </View>
     </SafeAreaView>
   );
 }
