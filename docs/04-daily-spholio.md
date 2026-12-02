@@ -1,6 +1,6 @@
 # Spholio｜DailySpholio
 
-你負責每日選歌、儲存每日歌曲、看歷史紀錄，以及月底產生封面拼貼 Rewind 圖卡。畫面和資料讀寫都放在自己的功能資料夾。
+負責每日選歌、儲存每日歌曲、看歷史紀錄，以及月底產生封面拼貼 Rewind 圖卡。畫面和資料讀寫都放在自己的功能資料夾。
 
 ## 1. 我的 Branch 和資料夾
 
@@ -26,22 +26,6 @@ src/features/daily-spholio/
 
 開發功能要求：每日可以選最多三首、可以更換、日期用GMT+8時區。
 月度圖卡的Spotify 封面匯出與 IG Story 分享的授權、技術方式需要再自行另外確認。
-
-## 3. 怎麼在電腦開發、用 Expo Go 測試？
-
-第一次：接受 GitHub 協作者邀請，安裝 [GitHub Desktop](https://desktop.github.com/)、Node.js、VS Code，手機安裝與專案 Expo SDK 相容的 Expo Go。
-
-1. GitHub Desktop → **File → Clone repository**，選 `hatrefishhh/spholio`。
-2. 在 **Current Branch** 選 `feat/daily-spholio`，用 VS Code 開啟這個專案。已經下載過就不用再 Clone。
-3. 在 VS Code 的 Terminal（專案根目錄）執行 `npm ci` 安裝套件。
-4. 向整合者拿 Supabase 網址與公開金鑰，在根目錄建立 `.env.local`：
-
-```env
-EXPO_PUBLIC_SUPABASE_URL=向整合者取得
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=向整合者取得
-```
-
-5. 執行 `npx expo start`，電腦和手機連同一個 Wi-Fi，用 iPhone 掃 QR Code。連不到可試 `npx expo start --tunnel`。改完程式按儲存就可以測試，不用先 Push 或開 PR。
 
 每次開工：先確認自己在 `feat/daily-spholio`，按 **Fetch origin**，有更新再按 **Pull origin**。如果整合者更新了共同框架，先請他協助把最新 `develop` 合併進你的 Branch；不要切到 develop 寫自己的功能。如果有新套件版本，重新執行 `npm ci`。
 
