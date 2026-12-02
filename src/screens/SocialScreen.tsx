@@ -25,11 +25,6 @@ export function SocialScreen({
   const { avatarPaths, likedNotes, likingId, refreshing, refreshNotes, visibleNotes }=model;
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* =====================================
-          FULLY SCROLLABLE PAGE
-          Header, composer, section title,
-          and posts are ALL in one FlatList.
-          ===================================== */}
       <FlatList
         key={tab}
         style={styles.list}
@@ -47,12 +42,8 @@ export function SocialScreen({
           darkMode,
           avatarPaths,
         }}
-        // ==================================
-        // SCROLLABLE HEADER
-        // ==================================
         ListHeaderComponent={
           <View style={styles.headerContent}>
-            {/* TOP BAR */}
             <View style={styles.headingRow}>
               <View style={styles.headingText}>
                 <Text style={styles.title}>
@@ -73,8 +64,6 @@ export function SocialScreen({
             ):(
               <ProfileHeader {...model} session={session} darkMode={darkMode} toggleTheme={toggleTheme} colors={colors} styles={styles} />
             )}
-            {/* SECTION HEADING:
-                ALSO SCROLLS WITH POSTS */}
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
                 {tab==="home"
@@ -87,15 +76,9 @@ export function SocialScreen({
             </View>
           </View>
         }
-        // ==================================
-        // POST CARD
-        // ==================================
         renderItem={({ item }) => {
           return <NoteCard item={item} {...model} colors={colors} styles={styles} />;
         }}
-        // ==================================
-        // EMPTY STATE
-        // ==================================
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Ionicons

@@ -72,6 +72,6 @@ PR 就是請整合者把你自己分支的修改合併到 `develop`。平常儲�
 
 ## 6. 哪些東西不能自己改？
 
-`src/app/`（頁面入口）、`src/components/app-tabs*.tsx`（導覽列）、`src/theme/`、`src/types/`（共用型別）、`lib/supabase.ts`（資料庫連線）、`package.json`、鎖檔、`app.json`、`metro.config.js`、`.gitignore` 都是共用檔案。如果需要改或安裝新套件，先找整合者，別自行大改。新增 Expo 套件先看 `AGENTS.md`，確認 SDK 版本後使用 `npx expo install`。
+`src/app/`（頁面入口）、`src/components/SpholioTabs.tsx`（導覽列）、`src/theme/`、`src/types/`（共用型別）、`lib/supabase.ts`（資料庫連線）、`package.json`、鎖檔、`app.json`、`metro.config.js`、`.gitignore` 都是共用檔案。如果需要改或安裝新套件，先找整合者，別自行大改。新增 Expo 套件先看 `AGENTS.md`，確認 SDK 版本後使用 `npx expo install`。
 
 自己的資料庫讀寫程式放在功能資料夾的 `services/`，使用共用的 Supabase Client。需要新資料表或權限時，先和整合者確認，再把 SQL 放進 `supabase/migrations/`（檔名和套用順序先約定）。不要直接在共用資料庫亂改資料表或刪除其他人的資料。

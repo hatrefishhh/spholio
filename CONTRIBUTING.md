@@ -19,7 +19,7 @@
 
 ## 2. 開發環境與初次設定
 
-安裝 Git、Node.js（符合專案 Expo SDK 要求）、VS Code；建模者另安裝 Blender，手機端準備 Expo Go。建議團隊統一 npm（repo 目前同時有 npm 與 Yarn 鎖檔，待整合組確認後統一，不自行刪除或混用）。
+安裝 Git、Node.js（符合專案 Expo SDK 要求）、VS Code；建模者另安裝 Blender，手機端準備 Expo Go。團隊統一使用 npm 與 package-lock.json，不混用其他套件管理器。
 
 ```bash
 git clone https://github.com/hatrefishhh/spholio.git
@@ -90,7 +90,7 @@ npx expo lint
 |---|---|
 | `assets/models/environment/` | 場景建模 |
 | `assets/models/furniture/` | 家具建模 |
-| `src/features/genre-room/`（目前為 `gerne-room/`） | 房間程式 |
+| `src/features/genre-room/` | 房間程式 |
 | `src/features/music-api/` | 房間程式與技術整合者 |
 | `src/features/album-club/` | AlbumClub |
 | `src/features/daily-spholio/` | DailySpholio |

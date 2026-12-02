@@ -1,115 +1,50 @@
-Spholio 3D 房間光影測試 — 2026-12-01
+Spholio 房間光影測試
 
-專案：C:\Users\plusl\spholio
-分支：core/integration（原分支 main）
-未 commit、push 或 merge；原有未追蹤 docs/1795412644.csv 保留。
+啟動
+在專案根目錄執行 npm ci、npx expo start。iPhone 與電腦連同一 Wi-Fi，以相容 SDK 58 的 Expo Go 掃 QR Code。
+入口為 GenreRoom（/）。/genre-room 和 /lighting-test 保留為舊連結的轉址。
+其餘分頁：AlbumClub 沿用社群動態牆；DailySpholio 顯示 developing；Profile 保留個人資料與貼文。
 
-新增檔案
-C:\Users\plusl\spholio\scripts\blender\generate_test_room.py
-C:\Users\plusl\spholio\assets\models\test\lighting_test_room.glb
-C:\Users\plusl\spholio\assets\models\test\lighting_test_room.validation.json
-C:\Users\plusl\spholio\src\features\genre-room\LightingTestScreen.tsx
-C:\Users\plusl\spholio\src\app\lighting-test.tsx
-C:\Users\plusl\spholio\docs\lighting-test.txt（本說明副本）
+模型與重建
+腳本：scripts/blender/generate_test_room.py
+模型：assets/models/test/lighting_test_room.glb
+驗證結果：assets/models/test/lighting_test_room.validation.json
+18 個 mesh、3,100 三角面、180,964 bytes。室內淨空 5×5×3 公尺；兩面牆與地板、無玻璃十字窗框、霧面倒角方塊、光滑球體與落地燈。
+所有物件獨立命名；Principled BSDF 材質；未烘焙光源，GLB 不含攝影機與燈光。Blender Z-up 匯出 glTF Y-up，App 的窗牆在 z=-2.6。
 
-修改檔案
-C:\Users\plusl\spholio\.gitignore：忽略測試模型 .blend、備份及參考 PNG。
-C:\Users\plusl\spholio\metro.config.js：增加 glb，保留 wasm 和原有 middleware／跨來源標頭。
-C:\Users\plusl\spholio\package.json
-C:\Users\plusl\spholio\package-lock.json
-C:\Users\plusl\spholio\app.json：Expo install 自動增加 expo-asset plugin。
-C:\Users\plusl\spholio\src\components\app-tabs.tsx：新增「光影測試」分頁。
-C:\Users\plusl\spholio\src\components\app-tabs.web.tsx：新增相同入口。
-刪除 C:\Users\plusl\spholio\yarn.lock：原專案同時存在 npm/Yarn 鎖檔，使 expo lint 呼叫不存在的 yarnpkg。
-已統一 npm；原 Yarn 鎖檔備份在本聊天工作目錄 work\yarn.lock.original。
-
-僅本機產物（Git 忽略）
-C:\Users\plusl\spholio\assets\models\test\lighting_test_room.blend
-C:\Users\plusl\spholio\assets\models\test\lighting_test_room_day.png
-C:\Users\plusl\spholio\assets\models\test\lighting_test_room_night.png
-
-模型
-Blender：C:\Program Files\Blender Foundation\Blender 5.0\blender.exe，5.0.1。
-18 個獨立命名 mesh，3,100 三角面；GLB 180,964 bytes（176.72 KiB）。
-室內淨空 5 × 5 × 3 公尺；牆厚 0.2 公尺；地板含外緣為 5.4 × 5.4 公尺。
-窗洞寬 2.2、高 1.5 公尺，下緣 1.1 公尺；四段實體牆圍出真實開口，無玻璃。
-Principled BSDF 材質；米白牆、淺木色地板、霧面倒角方塊、光滑球體與落地燈。
-沒有貼圖、烘焙光源、GLB 攝影機或 GLB 燈光。
-Blender Z-up 輸出 glTF Y-up；App 窗牆在 z=-2.6，地板表面 y=0。
-
-重建模型（PowerShell，專案根目錄）
+PowerShell 重建命令（請依本機 Blender 安裝位置調整）：
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' --background --python scripts/blender/generate_test_room.py -- --render
-移除最後的 -- --render 可只建模、輸出和驗證。
+省略 -- --render 可跳過參考圖。腳本會驗證重新匯入後的名稱、材質、牆高及窗洞射線。
+.blend、.blend 備份與日夜參考 PNG 只保留本機，由 .gitignore 排除。
 
-實作技術與版本
-Three.js 0.187.0、React Three Fiber Native 9.8.2、expo-gl 58.0.4、expo-asset 58.0.21、@types/three 0.187.0。
-沿用 Expo 58.1.0、React 19.3.0、React Native 0.88.1、Expo Router。
-useLoader(GLTFLoader, Metro asset) 載入同一份真實 GLB；Native Fiber 以 expo-asset 解析資產。
-OrthographicCamera、PanResponder 單指旋轉／雙指縮放，限制俯仰與縮放範圍。
-PBR 材質、ACES tone mapping、sRGB 輸出。
-白天：Directional Light + Hemisphere Light，窗框／實體牆與物件 castShadow，地板／牆 receiveShadow。
-夜晚：關閉太陽、低強度冷色補光、暖色 Spot Light；使用單一投影陰影避免 point-light 六面成本。
-1024×1024 PCF shadow map、緊縮 shadow camera 範圍與 bias/normalBias。
-陰影開關、日夜切換、重設視角、每秒更新 FPS（render-loop 估計值，並非 GPU profiler）。
-離開分頁或 App 進背景時卸載 Canvas；快取共用 GLB，不 dispose 共用材質與幾何。
-Native GLView 使用實機原生解析度，沒有宣稱可透過 Canvas dpr 降解析度。
-不需要 drei；沒有 Bloom、SSAO、即時 GI 或額外後處理。
+渲染
+實作在 src/features/genre-room/LightingTestScreen.tsx。
+React Three Fiber Native + Three.js + expo-gl + expo-asset，透過 GLTFLoader 載入同一份 GLB。
+正交鏡頭、單指旋轉、雙指縮放、日夜切換、陰影開關、重設視角及每秒更新的 render-loop FPS。
+白天：Directional Light + Hemisphere Light；夜晚：暖色 Spot Light + 冷色低強度補光。
+1024×1024 PCF 即時陰影、PBR、ACES tone mapping、sRGB。沒有 Bloom、SSAO 或即時 GI。
+切換分頁／進背景時 frameloop=never，保留場景與 GPU 資源；返回後恢復渲染。完整卸載時由 Fiber 清理。
 
-已實際驗證
-1. Blender 背景建模、GLB 匯出、GLB 重新匯入、物件名稱與材質、3m 牆高。
-2. 四個窗洞區域射線穿透、中央十字窗框射線阻擋。
-3. Cycles 白天／夜晚參考圖成功渲染，已目視檢查。
-4. 本機 Expo 網頁實際載入 GLB、可見窗框十字投影及中央物件陰影／球體高光。
-5. 網頁日夜切換、陰影開關、拖曳旋轉與重設視角已操作驗證。
-6. npx tsc --noEmit 通過；npx expo lint 通過。
-7. npx expo install --check：Dependencies are up to date。
-8. npx expo-doctor：20/20 checks passed。
-9. iOS export/Hermes bundle 成功，資產清單含實際 lighting_test_room.glb。
+相容性
+Metro 將 bare three import/require 統一解析至 ESM，避免 Three r187 的 CJS shim 呼叫 Hermes 沒有的 process.emitWarning。
+清理時先檢查 WEBGL_lose_context 擴充；沒有攔截 console 或偽造 GL 能力。
+Clock deprecated、pixelStorei 和 EXT_color_buffer_float 警告可能仍在初始化出現，來自目前 Fiber／Three／Expo GL 組合。
+Native GLView 使用裝置原生解析度，不支援直接用 Canvas dpr 降解析度。
 
-仍需 iPhone Expo Go 實測
-尚未連接 iPhone，不將桌面網頁或 Blender 當作手機驗收。
-請確認原生 GLB 載入、單指旋轉、雙指縮放、日夜切換、陰影開關，且原生 GL shader 無錯誤。
-觀察窗框十字投影、立方體／球體陰影、牆面與地板接收陰影，以及旋轉時有無破面／閃爍。
-連續操作至少 60 秒，日夜分別記錄 FPS，初始目標 ≥30；桌面 FPS 不代表 iPhone。
-測試切換分頁、背景／前景、重進測試頁；若 FPS 不足先比較關閉陰影的差異。
-目前無 iPhone 上的無閃爍或 ≥30 FPS 保證。
+驗證紀錄
+Blender 5.0.1：建模、匯出、重新匯入、窗洞射線與 Cycles 日夜參考圖均通過。
+桌面：GLB 載入、旋轉、窗框／物件陰影、日夜及陰影開關、四分頁切換已操作確認。
+使用者回報：iPhone 穩定 60 FPS，使用未發現 bug；不是 GPU profiler 或長時間壓力測試結果。
+生命週期調整後，仍需實機確認反覆切頁、背景返回、陰影閃爍及長時間效能。
 
-啟動與入口
-cd C:\Users\plusl\spholio
-git branch --show-current
-npx expo start --clear
-電腦與 iPhone 連相同 Wi-Fi，使用與 SDK 58 相容的 Expo Go 掃終端 QR Code。
-底部點「光影測試」分頁；路由為 /lighting-test。
-既有 .env.local 保留，未讀出或修改其內容。需安裝時使用 npm ci。
-無須 commit／push 才能手機測試。
+檢查命令
+npx tsc --noEmit
+npx expo lint
+npx expo install --check
+npx expo-doctor
+npx expo export --platform ios
 
 官方參考
 https://docs.expo.dev/versions/v58.0.0/sdk/gl-view/
 https://docs.expo.dev/versions/v58.0.0/sdk/asset/
 https://r3f.docs.pmnd.rs/getting-started/installation
-https://reactnative.dev/docs/panresponder
-
-補充：npm 安裝回報依賴樹有 4 項安全告警（3 moderate、1 critical），本次沒有執行可能升級框架的 npm audit fix --force；Expo Doctor 通過不等同安全稽核通過。
-
-2026-12-01 iPhone 啟動錯誤修正
-使用者實機發現 Three.js 0.187.0 的 three.cjs 呼叫 process.emitWarning；Hermes 沒有這個 Node API，造成路由載入失敗，並連帶出現 NativeTabs／ErrorBoundary 錯誤。
-已修改 metro.config.js，將所有 bare three import/require 統一解析到 three.module.js，保留原本的 resolver、GLB/wasm 與 middleware 設定。沒有修改 node_modules 或加入全域 process polyfill。
-驗證：tsc、Expo lint、git diff --check 通過；缺少 process.emitWarning 時 ESM import 與 Mesh 建立通過；iOS --dev --no-bytecode bundle 成功，source map 確認只有一份 Three ESM build、沒有 three.cjs，bundle 不含 THREE_CJS_DEPRECATED。
-需停止舊 Metro 後重新執行 npx expo start --clear，手機完全關閉 Expo Go 再掃新 QR Code。此修正仍待 iPhone 重新開啟確認。
-
-四分頁導覽更新
-底部現為 GenreRoom、AlbumClub、DailySpholio、Profile，只有一條導覽列，沿用 social-styles 的 bottomNav/tabButton/tabText。
-GenreRoom（/）：整合 GLB 房間，操作按鈕沿用 social-styles.publishButton 與社群配色。
-AlbumClub（/album-club）：直接重用舊 Home 的 FeedHeader、NoteCard 與社群功能。
-DailySpholio（/daily-spholio）：顯示 *developing*。
-Profile（/profile）：重用原 ProfileHeader 與 My Posts，保留頭像、登出與個人資料樣式。
-AppProvider 集中登入、字型、主題及單一 useSocial 資料來源，AlbumClub/Profile 共用狀態。
-移除 Explore 範本頁與原雙層 Home/Profile 導覽。舊 /genre-room、/lighting-test 轉到 /。
-桌面實際確認四分頁切換、GLB 房間與 DailySpholio 佔位；AlbumClub/Profile 未登入時顯示原 AuthScreen，沒有使用真實帳號發文或變更資料。登入後功能與 iPhone 安全區域仍需實機確認。
-
-渲染生命週期調整
-使用者回報 iPhone 穩定 60 FPS，警告在初次開啟／切換分頁後出現。
-LightingTestScreen 改為保留 Canvas，focused && active 時 frameloop=always，其餘 never；停止背景繪製但保留 GPU 資源以降低重建成本。完整頁面卸載仍由 Fiber 清理。
-forceContextLoss 呼叫前檢查 WEBGL_lose_context 支援性。未攔截 console 或虛構 GL 擴充。
-Clock、pixelStorei 與浮點 buffer 擴充警告仍可能在初始化出現，這些尚未由本次修改消除。
-切頁後是否減少警告、返回房間的光影與 FPS，以及背景返回都仍需 iPhone 再驗證。
