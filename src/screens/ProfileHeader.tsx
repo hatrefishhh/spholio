@@ -1,4 +1,5 @@
 import type { useSocial } from '@/hooks/use-social';
+import { SpotifyConnection } from '@/features/music-api/SpotifyConnection';
 import type { ThemeProps } from '@/types/social';
 import { Ionicons } from "@expo/vector-icons";
 import type { Session } from "@supabase/supabase-js";
@@ -58,6 +59,7 @@ export function ProfileHeader({ changeAvatar, uploadingAvatar, profileAvatarUrl,
           Sign out
         </Text>
       </TouchableOpacity>
+      <SpotifyConnection key={session.user.id} userId={session.user.id} textColor={colors.text} />
     </View>
   </>);
 }
