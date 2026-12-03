@@ -74,7 +74,7 @@ npx supabase functions deploy spotify-connect --project-ref $projectRef
 
 指定 URL 需要獨立的 `hatrefishhh/spholio-connect` repository。只在 spholio 下開 Pages 會得到 `/spholio/`，不是要求的 URL。
 
-本次 GitHub connector 能存取 spholio，但讀取 spholio-connect 回傳 404；connector 不提供建立 repository 或啟用 Pages 的功能。本機沒有 gh；瀏覽器控制失敗，故未宣稱已上線。
+已建立 [spholio-connect repository](https://github.com/hatrefishhh/spholio-connect)，啟用 Pages 並驗證 [公開頁面](https://hatrefishhh.github.io/spholio-connect/) 回傳 HTTP 200 與預期內容。GitHub connector 寫入回傳 403，改用本機既有 GitHub 登入完成部署；憑證未寫入程式或輸出。App/後端變更在 [Draft PR #1](https://github.com/hatrefishhh/spholio/pull/1)，尚未合併 develop。Supabase 尚未部署，公開頁面不代表 OAuth 已能完整使用。
 
 安裝官方 GitHub CLI 並由使用者登入後，在 spholio 根目錄執行：
 
@@ -100,9 +100,10 @@ deno test --no-config supabase/functions/spotify-connect/crypto_test.ts
 # SQL 測試不需連線正式資料庫；將測試套件裝到獨立目錄。
 npm install --prefix ../spotify-validation --no-save --package-lock=false @electric-sql/pglite
 node scripts/test-spotify-db.mjs ../spotify-validation/node_modules/@electric-sql/pglite/dist/index.js
+node scripts/test-spotify-page.mjs
 ```
 
-已測：RFC 7636 challenge、隨機 state、加密往返／防竄改／跨使用者不可解密；真實 PostgreSQL 引擎（PGlite）執行 migration、anon/authenticated 拒絕讀表／呼叫 RPC、30 秒限制、錯誤 state、重播、過期、新舊請求交錯、Spotify ID 唯一性。PGlite 是單一程序測試，非遠端多連線壓力測試。
+已測：RFC 7636 challenge、隨機 state、加密往返／防竄改／跨使用者不可解密；真實 PostgreSQL 引擎（PGlite）執行 migration、anon/authenticated 拒絕讀表／呼叫 RPC、30 秒限制、錯誤 state、重播、過期、新舊請求交錯、Spotify ID 唯一性；返回頁全部狀態與任意 query 輸入處理、部署腳本 PowerShell 語法。PGlite 是單一程序測試，非遠端多連線壓力測試。尚未完成頁面視覺截圖與 iPhone 實機驗收。
 
 尚需部署後用 iPhone + Expo Go 與兩個測試帳號驗收：
 
