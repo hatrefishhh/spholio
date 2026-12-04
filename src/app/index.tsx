@@ -1,1 +1,1 @@
-export { default } from '@/screens/AppScreen';
+export { default } from '@/features/genre-room/RoomScreen';
