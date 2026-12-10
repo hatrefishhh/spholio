@@ -1,6 +1,8 @@
 # spholio
 1151商管程式設計期末專案
 
+Spotify 帳號連結的實作、Supabase 設定與 GitHub Pages 部署步驟：[部署與驗收文件](docs/05-spotify-connect.md)。
+
 整理日期：2026-11-30  
 專案定位：課程專題、非營利、暫不公開上架。
 測試環境與條件：Windows電腦開發(vscode)、blender建模、用expo go編譯到iphone上檢視、串接spotify Web API or last.fm API
