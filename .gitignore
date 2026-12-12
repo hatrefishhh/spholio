@@ -47,3 +47,5 @@ build
 # Local Blender sources and reference renders
 /assets/models/test/*.blend*
 /assets/models/test/lighting_test_room_*.png
+
+supabase/.temp/
