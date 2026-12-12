@@ -1,33 +1,36 @@
-﻿
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ThemeButton } from "@/components/social/ThemeButton";
+import { useAppContext } from "@/providers/AppProvider";
+import { glowShadow, TYPE, type Palette } from "@/theme/social-theme";
 import {
-    getAllAlbums,
-    searchAlbums,
-    type MusicAlbum,
+  getAllAlbums,
+  searchAlbums,
+  type MusicAlbum,
 } from "../music-api/music-service";
-
-import {
-    addClub,
-    getAllClubs,
-    getCurrentUserName,
-} from "./club-service";
-
+import { addClub, getAllClubs } from "./club-service";
 import type { Club } from "./types";
+import { AlbumCover, formatClubDate, StatusPill } from "./ui";
 
 export default function AlbumClubScreen() {
   const router = useRouter();
+  const theme = useAppContext();
+  const { colors } = theme;
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [clubs, setClubs] = useState<Club[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -39,21 +42,18 @@ export default function AlbumClubScreen() {
   const [selectedAlbum, setSelectedAlbum] =
     useState<MusicAlbum | null>(null);
 
-  const [currentUserName, setCurrentUserName] = useState("Loading...");
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
   const [creating, setCreating] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
 
-      const [clubData, userName] = await Promise.all([
-        getAllClubs(),
-        getCurrentUserName(),
-      ]);
+      const clubData = await getAllClubs();
 
       setClubs(clubData);
-      setCurrentUserName(userName);
+      setNow(Date.now());
     } catch (error) {
       console.error("Load album clubs error:", error);
 
@@ -75,31 +75,26 @@ export default function AlbumClubScreen() {
   const activeClubs = clubs.filter(
     (club) =>
       club.status === "active" &&
-      new Date(club.deadline).getTime() > Date.now()
+      new Date(club.deadline).getTime() > now
   );
 
   const revealedClubs = clubs.filter(
     (club) =>
       club.status === "revealed" ||
-      new Date(club.deadline).getTime() <= Date.now()
+      new Date(club.deadline).getTime() <= now
   );
 
   const searchResults = searchAlbums(albumQuery);
 
-  const getAlbumTitle = (albumId: string) => {
-    const album = getAllAlbums().find(
-      (item) => item.id === albumId
-    );
-
-    return album ? album.title : albumId;
-  };
+  const findAlbum = (albumId: string) =>
+    getAllAlbums().find((item) => item.id === albumId);
 
   const selectAlbum = (album: MusicAlbum) => {
     setSelectedAlbum(album);
     setAlbumQuery("");
   };
 
-  // 撱箇♪芸?
+  // Create a club
   const createClub = async () => {
     if (creating) return;
 
@@ -183,448 +178,400 @@ export default function AlbumClubScreen() {
     });
   };
 
+  const renderClub = (club: Club, revealed: boolean) => {
+    const album = findAlbum(club.album_id);
+
+    return (
+      <Pressable
+        key={club.id}
+        style={({ pressed }) => [styles.clubCard, pressed && styles.pressed]}
+        onPress={() => openClubDetail(club.id)}
+        accessibilityRole="button"
+      >
+        <View style={styles.clubTop}>
+          <AlbumCover album={album} albumId={club.album_id} size={56} radius={10} colors={colors} />
+          <View style={styles.clubInfo}>
+            <Text style={styles.clubTitle}>{club.title}</Text>
+            <Text style={styles.clubMeta}>Album: {album?.title ?? club.album_id}</Text>
+          </View>
+        </View>
+
+        {!revealed && (
+          <View style={styles.deadlineRow}>
+            <Ionicons name="time-outline" size={14} color={colors.caption} />
+            <Text style={styles.deadlineText}>Deadline: {formatClubDate(club.deadline)}</Text>
+          </View>
+        )}
+
+        <View style={styles.clubBottom}>
+          <StatusPill revealed={revealed} colors={colors} />
+          <View style={styles.viewDetail}>
+            <Text style={styles.viewDetailText}>View Details</Text>
+            <Ionicons name="chevron-forward" size={15} color={colors.accent} />
+          </View>
+        </View>
+      </Pressable>
+    );
+  };
+
   return (
-    <ScrollView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Album Club</Text>
-        <Text style={styles.subtitle}>
-          Discover music together.
-        </Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Album Club</Text>
+          <ThemeButton {...theme} />
+        </View>
 
-      {/* Current Account */}
-      <View style={styles.accountCard}>
-        <Text style={styles.accountTitle}>
-          Current Account
-        </Text>
+        {/* Create Button */}
+        {!showForm && (
+          <TouchableOpacity style={styles.createButton} onPress={() => setShowForm(true)}>
+            <Ionicons name="add" size={20} color={colors.buttonText} />
+            <Text style={styles.createButtonText}>Create a Club</Text>
+          </TouchableOpacity>
+        )}
 
-        <Text style={styles.accountSubtitle}>
-          Logged in as: {currentUserName}
-        </Text>
-      </View>
+        {/* Create Club Form */}
+        {showForm && (
+          <View style={styles.form}>
+            <Text style={styles.formTitle}>Create a Club</Text>
 
-      {/* Create Button */}
-      {!showForm && (
-        <TouchableOpacity
-          style={styles.createButton}
-          onPress={() => setShowForm(true)}
-        >
-          <Text style={styles.createButtonText}>
-            + Create a Club
-          </Text>
-        </TouchableOpacity>
-      )}
+            <Text style={styles.label}>Club Title</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter club title"
+              placeholderTextColor={colors.placeholder}
+              value={title}
+              onChangeText={setTitle}
+            />
 
-      {/* Create Club Form */}
-      {showForm && (
-        <View style={styles.form}>
-          <Text style={styles.formTitle}>
-            Create a Club
-          </Text>
+            <Text style={styles.label}>Search Album</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Search album or artist..."
+              placeholderTextColor={colors.placeholder}
+              value={albumQuery}
+              onChangeText={(text) => {
+                setAlbumQuery(text);
+                setSelectedAlbum(null);
+              }}
+            />
 
-          <Text style={styles.label}>Club Title</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter club title"
-            value={title}
-            onChangeText={setTitle}
-          />
+            {selectedAlbum && (
+              <View style={styles.selectedAlbum}>
+                <Text style={styles.selectedLabel}>Selected Album</Text>
+                <View style={styles.albumItemInner}>
+                  <AlbumCover album={selectedAlbum} albumId={selectedAlbum.id} size={52} radius={8} colors={colors} />
+                  <View style={styles.albumInfo}>
+                    <Text style={styles.albumTitle}>{selectedAlbum.title}</Text>
+                    <Text style={styles.albumArtist}>{selectedAlbum.artistNames.join(", ")}</Text>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={() => setSelectedAlbum(null)}>
+                  <Text style={styles.changeAlbum}>Change Album</Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
-          <Text style={styles.label}>Search Album</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Search album or artist..."
-            value={albumQuery}
-            onChangeText={(text) => {
-              setAlbumQuery(text);
-              setSelectedAlbum(null);
-            }}
-          />
+            {!selectedAlbum && (
+              <View style={styles.searchResults}>
+                {searchResults.length > 0 ? (
+                  searchResults.map((album) => (
+                    <TouchableOpacity
+                      key={album.id}
+                      style={styles.albumItem}
+                      onPress={() => selectAlbum(album)}
+                    >
+                      <AlbumCover album={album} albumId={album.id} size={52} radius={8} colors={colors} />
+                      <View style={styles.albumInfo}>
+                        <Text style={styles.albumTitle}>{album.title}</Text>
+                        <Text style={styles.albumArtist}>{album.artistNames.join(", ")}</Text>
+                        <Text style={styles.albumMeta}>
+                          {album.releaseDate} · {album.totalTracks} tracks
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))
+                ) : (
+                  <Text style={styles.emptyText}>No albums found.</Text>
+                )}
+              </View>
+            )}
 
-          {selectedAlbum && (
-            <View style={styles.selectedAlbum}>
-              <Text style={styles.selectedLabel}>
-                Selected Album
-              </Text>
+            <Text style={styles.label}>Deadline (YYYY-MM-DD HH:mm)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="2026-12-10T20:00:00+08:00"
+              placeholderTextColor={colors.placeholder}
+              value={deadline}
+              onChangeText={setDeadline}
+            />
 
-              <Text style={styles.albumTitle}>
-                {selectedAlbum.title}
-              </Text>
+            <TouchableOpacity
+              style={[styles.createButton, styles.formButton, creating && styles.disabledButton]}
+              onPress={createClub}
+              disabled={creating}
+            >
+              <Text style={styles.createButtonText}>{creating ? "Creating..." : "Create Club"}</Text>
+            </TouchableOpacity>
 
-              <Text style={styles.albumArtist}>
-                {selectedAlbum.artistNames.join(", ")}
-              </Text>
+            <TouchableOpacity style={styles.cancelButton} onPress={cancelForm} disabled={creating}>
+              <Text style={styles.cancelButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
-              <TouchableOpacity
-                onPress={() => setSelectedAlbum(null)}
-              >
-                <Text style={styles.changeAlbum}>
-                  Change Album
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+        {/* Loading */}
+        {loading && (
+          <ActivityIndicator size="large" color={colors.accent} style={styles.loading} />
+        )}
 
-          {!selectedAlbum && (
-            <View style={styles.searchResults}>
-              {searchResults.length > 0 ? (
-                searchResults.map((album) => (
-                  <TouchableOpacity
-                    key={album.id}
-                    style={styles.albumItem}
-                    onPress={() => selectAlbum(album)}
-                  >
-                    <View style={styles.albumArtwork}>
-                      <Text style={styles.albumArtworkText}>
-                        ♪                      </Text>
-                    </View>
+        {!loading && (
+          <>
+            {/* Active Clubs */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Active Clubs</Text>
+              </View>
 
-                    <View style={styles.albumInfo}>
-                      <Text style={styles.albumTitle}>
-                        {album.title}
-                      </Text>
-
-                      <Text style={styles.albumArtist}>
-                        {album.artistNames.join(", ")}
-                      </Text>
-
-                      <Text style={styles.albumMeta}>
-                        {album.releaseDate} · {album.totalTracks} tracks
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))
+              {activeClubs.length > 0 ? (
+                activeClubs.map((club) => renderClub(club, false))
               ) : (
-                <Text style={styles.emptyText}>
-                  No albums found.
-                </Text>
+                <Text style={styles.emptyText}>No active clubs yet.</Text>
               )}
             </View>
-          )}
 
-          <Text style={styles.label}>
-            Deadline (YYYY-MM-DD HH:mm)
-          </Text>
+            {/* Revealed Clubs */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Revealed Clubs</Text>
+                <Text style={styles.sectionCount}>
+                  {revealedClubs.length} {revealedClubs.length === 1 ? "club" : "clubs"}
+                </Text>
+              </View>
 
-          <TextInput
-            style={styles.input}
-            placeholder="2026-12-10T20:00:00+08:00"
-            value={deadline}
-            onChangeText={setDeadline}
-          />
-
-          <TouchableOpacity
-            style={[
-              styles.createButton,
-              creating && styles.disabledButton,
-            ]}
-            onPress={createClub}
-            disabled={creating}
-          >
-            <Text style={styles.createButtonText}>
-              {creating ? "Creating..." : "Create Club"}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.cancelButton}
-            onPress={cancelForm}
-            disabled={creating}
-          >
-            <Text style={styles.cancelButtonText}>
-              Cancel
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Loading */}
-      {loading && (
-        <ActivityIndicator
-          size="large"
-          color="#222222"
-          style={styles.loading}
-        />
-      )}
-
-      {!loading && (
-        <>
-          {/* Active Clubs */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              Active Clubs
-            </Text>
-
-            {activeClubs.length > 0 ? (
-              activeClubs.map((club) => (
-                <TouchableOpacity
-                  key={club.id}
-                  style={styles.clubCard}
-                  onPress={() => openClubDetail(club.id)}
-                >
-                  <Text style={styles.clubTitle}>
-                    {club.title}
-                  </Text>
-
-                  <Text style={styles.clubMeta}>
-                    Album: {getAlbumTitle(club.album_id)}
-                  </Text>
-
-                  <Text style={styles.clubMeta}>
-                    Deadline:{" "}
-                    {new Date(club.deadline).toLocaleString()}
-                  </Text>
-
-                  <Text style={styles.clubStatus}>
-                    In Progress
-                  </Text>
-
-                  <Text style={styles.viewDetail}>
-                    View Details ♪                  </Text>
-                </TouchableOpacity>
-              ))
-            ) : (
-              <Text style={styles.emptyText}>
-                No active clubs yet.
-              </Text>
-            )}
-          </View>
-
-          {/* Revealed Clubs */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              Revealed Clubs
-            </Text>
-
-            {revealedClubs.length > 0 ? (
-              revealedClubs.map((club) => (
-                <TouchableOpacity
-                  key={club.id}
-                  style={styles.clubCard}
-                  onPress={() => openClubDetail(club.id)}
-                >
-                  <Text style={styles.clubTitle}>
-                    {club.title}
-                  </Text>
-
-                  <Text style={styles.clubMeta}>
-                    Album: {getAlbumTitle(club.album_id)}
-                  </Text>
-
-                  <Text style={styles.revealedStatus}>
-                    Reviews Revealed
-                  </Text>
-
-                  <Text style={styles.viewDetail}>
-                    View Details ♪                  </Text>
-                </TouchableOpacity>
-              ))
-            ) : (
-              <Text style={styles.emptyText}>
-                No revealed clubs yet.
-              </Text>
-            )}
-          </View>
-        </>
-      )}
-    </ScrollView>
+              {revealedClubs.length > 0 ? (
+                revealedClubs.map((club) => renderClub(club, true))
+              ) : (
+                <Text style={styles.emptyText}>No revealed clubs yet.</Text>
+              )}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    padding: 24,
-    paddingTop: 60,
-  },
-  header: {
-    marginBottom: 28,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#222222",
-  },
-  subtitle: {
-    fontSize: 15,
-    color: "#888888",
-    marginTop: 8,
-  },
-  accountCard: {
-    backgroundColor: "#F7F7F7",
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 24,
-  },
-  accountTitle: {
-    fontSize: 17,
-    fontWeight: "bold",
-    color: "#222222",
-  },
-  accountSubtitle: {
-    fontSize: 13,
-    color: "#888888",
-    marginTop: 8,
-  },
-  createButton: {
-    backgroundColor: "#222222",
-    padding: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  createButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
-  section: {
-    marginBottom: 28,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#222222",
-    marginBottom: 16,
-  },
-  clubCard: {
-    backgroundColor: "#F7F7F7",
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  clubTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#222222",
-  },
-  clubMeta: {
-    fontSize: 13,
-    color: "#888888",
-    marginTop: 8,
-  },
-  clubStatus: {
-    fontSize: 13,
-    color: "#4A8B68",
-    marginTop: 8,
-    fontWeight: "600",
-  },
-  revealedStatus: {
-    fontSize: 13,
-    color: "#777777",
-    marginTop: 8,
-    fontWeight: "600",
-  },
-  viewDetail: {
-    fontSize: 13,
-    color: "#4A6FA5",
-    marginTop: 12,
-    fontWeight: "600",
-  },
-  emptyText: {
-    fontSize: 14,
-    color: "#AAAAAA",
-    marginVertical: 8,
-  },
-  form: {
-    backgroundColor: "#F7F7F7",
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 28,
-  },
-  formTitle: {
-    fontSize: 21,
-    fontWeight: "bold",
-    marginBottom: 20,
-    color: "#222222",
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#444444",
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E5E5E5",
-    borderRadius: 10,
-    padding: 13,
-    fontSize: 15,
-    marginBottom: 18,
-  },
-  searchResults: {
-    marginBottom: 20,
-  },
-  albumItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 8,
-  },
-  albumArtwork: {
-    width: 52,
-    height: 52,
-    borderRadius: 8,
-    backgroundColor: "#E8E8E8",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  albumArtworkText: {
-    fontSize: 28,
-    color: "#777777",
-  },
-  albumInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  albumTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#222222",
-  },
-  albumArtist: {
-    fontSize: 13,
-    color: "#777777",
-    marginTop: 4,
-  },
-  albumMeta: {
-    fontSize: 11,
-    color: "#AAAAAA",
-    marginTop: 4,
-  },
-  selectedAlbum: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 20,
-  },
-  selectedLabel: {
-    fontSize: 12,
-    color: "#888888",
-    marginBottom: 8,
-  },
-  changeAlbum: {
-    fontSize: 13,
-    color: "#4A6FA5",
-    marginTop: 10,
-  },
-  cancelButton: {
-    alignItems: "center",
-    padding: 12,
-  },
-  cancelButtonText: {
-    color: "#777777",
-    fontSize: 15,
-  },
-  loading: {
-    marginVertical: 30,
-  },
-});
+function createStyles(c: Palette) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: c.background,
+    },
+    content: {
+      paddingTop: 28,
+      paddingHorizontal: 22,
+      paddingBottom: 32,
+      gap: 20,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    title: {
+      ...TYPE.title,
+      color: c.text,
+    },
+    createButton: {
+      height: 52,
+      borderRadius: 14,
+      backgroundColor: c.button,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      ...glowShadow(c),
+    },
+    formButton: {
+      marginTop: 4,
+    },
+    createButtonText: {
+      color: c.buttonText,
+      fontSize: 15,
+      fontWeight: "700",
+    },
+    disabledButton: {
+      opacity: 0.5,
+    },
+    section: {
+      gap: 12,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+    },
+    sectionTitle: {
+      ...TYPE.section,
+      color: c.text,
+    },
+    sectionCount: {
+      fontSize: 12,
+      color: c.caption,
+    },
+    clubCard: {
+      gap: 12,
+      padding: 16,
+      borderRadius: 16,
+    },
+    pressed: {
+      backgroundColor: c.elevated,
+    },
+    clubTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+    },
+    clubInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: 4,
+    },
+    clubTitle: {
+      ...TYPE.cardTitle,
+      color: c.text,
+    },
+    clubMeta: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: c.caption,
+    },
+    deadlineRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    deadlineText: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.caption,
+    },
+    clubBottom: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    viewDetail: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+    },
+    viewDetailText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: c.accent,
+    },
+    emptyText: {
+      fontSize: 13,
+      lineHeight: 20,
+      color: c.caption,
+    },
+    form: {
+      backgroundColor: c.card,
+      padding: 18,
+      borderRadius: 16,
+    },
+    formTitle: {
+      ...TYPE.section,
+      color: c.text,
+      marginBottom: 18,
+    },
+    label: {
+      ...TYPE.label,
+      color: c.text,
+      marginBottom: 8,
+    },
+    input: {
+      backgroundColor: c.background,
+      color: c.text,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 13,
+      fontSize: 14,
+      marginBottom: 18,
+    },
+    searchResults: {
+      marginBottom: 18,
+      gap: 8,
+    },
+    albumItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: c.elevated,
+      padding: 12,
+      borderRadius: 12,
+    },
+    albumItemInner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    albumInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: 3,
+    },
+    albumTitle: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: c.text,
+    },
+    albumArtist: {
+      fontSize: 13,
+      color: c.caption,
+    },
+    albumMeta: {
+      fontSize: 11,
+      color: c.caption,
+    },
+    selectedAlbum: {
+      backgroundColor: c.elevated,
+      borderRadius: 12,
+      padding: 14,
+      marginBottom: 18,
+    },
+    selectedLabel: {
+      fontSize: 12,
+      color: c.caption,
+      marginBottom: 10,
+    },
+    changeAlbum: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: c.accent,
+      marginTop: 12,
+    },
+    cancelButton: {
+      alignItems: "center",
+      padding: 12,
+      marginTop: 4,
+    },
+    cancelButtonText: {
+      color: c.muted,
+      fontSize: 15,
+    },
+    loading: {
+      marginVertical: 30,
+    },
+  });
+}

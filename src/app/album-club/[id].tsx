@@ -1,8 +1,10 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,7 +12,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AlbumCover, formatClubDate, StatusPill } from "@/features/album-club/ui";
+import { useAppContext } from "@/providers/AppProvider";
+import { glowShadow, TYPE, type Palette } from "@/theme/social-theme";
 import { getAllAlbums } from "../../features/music-api/music-service";
 import {
   getClubDetail,
@@ -30,10 +36,14 @@ export default function AlbumClubDetailRoute() {
   const [joining, setJoining] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const theme = useAppContext();
+  const { colors } = theme;
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const loadData = useCallback(async () => {
     if (!clubId) {
-      setLoadError("找不到活動 ID。");
+      setLoadError("Couldn't find this club.");
       setLoading(false);
       return;
     }
@@ -44,6 +54,7 @@ export default function AlbumClubDetailRoute() {
 
       const result = await getClubDetail(clubId);
       setDetail(result);
+      setNow(Date.now());
 
       const ownReview = result.reviews.find(
         (review) => review.user_id === result.currentUserId
@@ -52,7 +63,7 @@ export default function AlbumClubDetailRoute() {
       setDraft(ownReview?.content ?? "");
     } catch (error) {
       setLoadError(
-        error instanceof Error ? error.message : "讀取活動失敗。"
+        error instanceof Error ? error.message : "Unable to load this club."
       );
     } finally {
       setLoading(false);
@@ -60,7 +71,9 @@ export default function AlbumClubDetailRoute() {
   }, [clubId]);
 
   useEffect(() => {
-    void loadData();
+    // Load after the first paint so the effect itself sets no state.
+    const timer = setTimeout(() => void loadData(), 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const handleJoin = async () => {
@@ -70,11 +83,11 @@ export default function AlbumClubDetailRoute() {
       setJoining(true);
       await joinClub(clubId);
       await loadData();
-      Alert.alert("加入成功", "你已經加入這個 Album Club！");
+      Alert.alert("Joined", "You've joined this Album Club!");
     } catch (error) {
       Alert.alert(
-        "加入失敗",
-        error instanceof Error ? error.message : "請稍後再試。"
+        "Couldn't join",
+        error instanceof Error ? error.message : "Please try again later."
       );
     } finally {
       setJoining(false);
@@ -85,7 +98,7 @@ export default function AlbumClubDetailRoute() {
     if (!clubId) return;
 
     if (!draft.trim()) {
-      Alert.alert("提醒", "請先輸入心得內容。");
+      Alert.alert("Review is empty", "Please write your review first.");
       return;
     }
 
@@ -93,11 +106,11 @@ export default function AlbumClubDetailRoute() {
       setSaving(true);
       await saveClubReview(clubId, draft);
       await loadData();
-      Alert.alert("儲存成功", "你的心得已經儲存。");
+      Alert.alert("Saved", "Your review has been saved.");
     } catch (error) {
       Alert.alert(
-        "儲存失敗",
-        error instanceof Error ? error.message : "請稍後再試。"
+        "Couldn't save",
+        error instanceof Error ? error.message : "Please try again later."
       );
     } finally {
       setSaving(false);
@@ -107,7 +120,7 @@ export default function AlbumClubDetailRoute() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#333333" />
+        <ActivityIndicator size="large" color={colors.accent} />
         <Text style={styles.loadingText}>Loading Album Club...</Text>
       </View>
     );
@@ -116,14 +129,12 @@ export default function AlbumClubDetailRoute() {
   if (!detail) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorText}>
-          {loadError || "無法讀取活動資料。"}
-        </Text>
+        <Text style={styles.errorText}>{loadError || "Unable to load this club."}</Text>
         <TouchableOpacity style={styles.secondaryButton} onPress={() => router.back()}>
-          <Text style={styles.secondaryButtonText}>返回</Text>
+          <Text style={styles.secondaryButtonText}>Go back</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.primaryButton} onPress={() => void loadData()}>
-          <Text style={styles.primaryButtonText}>重新載入</Text>
+        <TouchableOpacity style={[styles.primaryButton, styles.retryButton]} onPress={() => void loadData()}>
+          <Text style={styles.primaryButtonText}>Try again</Text>
         </TouchableOpacity>
       </View>
     );
@@ -133,426 +144,415 @@ export default function AlbumClubDetailRoute() {
 
   const album = getAllAlbums().find((item) => item.id === club.album_id);
   const deadlineTime = new Date(club.deadline).getTime();
-  const deadlinePassed = Number.isFinite(deadlineTime) && deadlineTime <= Date.now();
+  const deadlinePassed = Number.isFinite(deadlineTime) && deadlineTime <= now;
   const isRevealed = club.status === "revealed" || deadlinePassed;
   const canJoin = !isParticipant && !isRevealed && club.status === "active";
   const canReview = isParticipant && !isRevealed && club.status === "active";
 
-  const host = participants.find(
-    (participant) => participant.user_id === club.host_id
-  );
+  const host = participants.find((participant) => participant.user_id === club.host_id);
+  const ownReview = reviews.find((review) => review.user_id === currentUserId);
+  // Before the deadline your own review lives in the editor; after it, everyone's is listed.
+  const visibleReviews = isRevealed ? reviews : [];
 
-  const ownReview = reviews.find(
-    (review) => review.user_id === currentUserId
-  );
-
-  const formatDate = (value: string) =>
-    new Date(value).toLocaleString("zh-TW", {
-      timeZone: "Asia/Taipei",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+  const memberLabel = (userId: string, username: string) => {
+    const name = userId === currentUserId ? "You" : username;
+    return userId === club.host_id ? `${name} · Host` : name;
+  };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-        <Text style={styles.backText}>‹  返回 Album Club</Text>
-      </TouchableOpacity>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="link">
+          <Ionicons name="chevron-back" size={18} color={colors.accent} />
+          <Text style={styles.backText}>Return to Album Club</Text>
+        </Pressable>
 
-      <View style={styles.header}>
-        <Text style={styles.eyebrow}>ALBUM CLUB</Text>
-        <Text style={styles.title}>{club.title}</Text>
-
-        <View style={styles.statusPill}>
-          <Text style={styles.statusText}>
-            {isRevealed ? "心得已公開" : "活動進行中"}
-          </Text>
+        <View style={styles.header}>
+          <Text style={styles.title}>{club.title}</Text>
+          <StatusPill revealed={isRevealed} colors={colors} />
         </View>
-      </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>活動資訊</Text>
-
-        <Text style={styles.infoLabel}>主辦人</Text>
-        <Text style={styles.infoValue}>{host?.username ?? "主辦人"}</Text>
-
-        <Text style={styles.infoLabel}>截止時間</Text>
-        <Text style={styles.infoValue}>{formatDate(club.deadline)}</Text>
-
-        <Text style={styles.infoLabel}>參與人數</Text>
-        <Text style={styles.infoValue}>{participants.length} 人</Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>本次聆聽專輯</Text>
-        <Text style={styles.albumTitle}>
-          {album?.title ?? club.album_id}
-        </Text>
-        <Text style={styles.albumArtist}>
-          {album?.artistNames.join(", ") ?? "專輯資訊"}
-        </Text>
-
-        {album && (
-          <Text style={styles.albumMeta}>
-            {album.releaseDate} · {album.totalTracks} tracks
-          </Text>
-        )}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>
-          參與者 ({participants.length})
-        </Text>
-
-        {participants.length === 0 ? (
-          <Text style={styles.mutedText}>目前還沒有參與者。</Text>
-        ) : (
-          participants.map((participant, index) => (
-            <View key={participant.user_id} style={styles.participantRow}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {participant.username.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-              <View style={styles.participantInfo}>
-                <Text style={styles.participantName}>
-                  {participant.username}
-                  {participant.user_id === club.host_id ? " · 主辦人" : ""}
-                </Text>
-                <Text style={styles.participantDate}>
-                  加入於 {formatDate(participant.joined_at)}
-                </Text>
-              </View>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>information𐙚 ‧₊˚ ⋅</Text>
+          <View style={styles.infoRows}>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Hoster</Text>
+              <Text style={styles.infoValue}>{host?.username ?? "Host"}</Text>
             </View>
-          ))
-        )}
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Deadline</Text>
+              <Text style={styles.infoValue}>{formatClubDate(club.deadline)}</Text>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Participants</Text>
+              <Text style={styles.infoValue}>
+                {participants.length} {participants.length === 1 ? "person" : "people"}
+              </Text>
+            </View>
+          </View>
+        </View>
 
-        {canJoin && (
-          <TouchableOpacity
-            style={styles.primaryButton}
-            onPress={() => void handleJoin()}
-            disabled={joining}
-          >
-            <Text style={styles.primaryButtonText}>
-              {joining ? "加入中..." : "加入這個 Club"}
-            </Text>
-          </TouchableOpacity>
-        )}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Album</Text>
+          <View style={styles.albumRow}>
+            <AlbumCover album={album} albumId={club.album_id} size={72} radius={12} colors={colors} ring />
+            <View style={styles.albumInfo}>
+              <Text style={styles.albumTitle}>{album?.title ?? club.album_id}</Text>
+              <Text style={styles.albumArtist}>{album?.artistNames.join(", ") ?? "Album info"}</Text>
+              {album && (
+                <Text style={styles.albumMeta}>
+                  {album.releaseDate} · {album.totalTracks} tracks
+                </Text>
+              )}
+            </View>
+          </View>
+        </View>
 
-        {!isParticipant && isRevealed && (
-          <Text style={styles.mutedText}>
-            活動已截止，目前無法加入。
-          </Text>
-        )}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Members ({participants.length})</Text>
 
-        {isParticipant && (
-          <Text style={styles.joinedText}>✓ 你已經加入這個活動</Text>
-        )}
-      </View>
+          {participants.length === 0 ? (
+            <Text style={styles.mutedText}>No members yet.</Text>
+          ) : (
+            <View style={styles.memberList}>
+              {participants.map((participant) => {
+                const isHost = participant.user_id === club.host_id;
+                return (
+                  <View key={participant.user_id} style={styles.memberRow}>
+                    <View style={[styles.avatar, isHost && styles.hostAvatar]}>
+                      <Text style={[styles.avatarText, isHost && styles.hostAvatarText]}>
+                        {participant.username.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={styles.memberName}>
+                      {memberLabel(participant.user_id, participant.username)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>聆聽心得</Text>
-
-        {!isRevealed && (
-          <Text style={styles.notice}>
-            截止前，其他人的心得會保持隱藏。
-          </Text>
-        )}
-
-        {isRevealed && (
-          <Text style={styles.notice}>
-            活動已截止，以下顯示目前帳號有權限讀取的心得。
-          </Text>
-        )}
-
-        {canReview && (
-          <View style={styles.reviewEditor}>
-            <Text style={styles.infoLabel}>
-              {ownReview ? "修改你的心得" : "寫下你的心得"}
-            </Text>
-
-            <TextInput
-              style={styles.reviewInput}
-              value={draft}
-              onChangeText={setDraft}
-              placeholder="分享你對這張專輯的感受..."
-              multiline
-              textAlignVertical="top"
-              maxLength={5000}
-            />
-
-            <Text style={styles.characterCount}>
-              {draft.length} / 5000
-            </Text>
-
+          {canJoin && (
             <TouchableOpacity
               style={styles.primaryButton}
-              onPress={() => void handleSaveReview()}
-              disabled={saving}
+              onPress={() => void handleJoin()}
+              disabled={joining}
             >
-              <Text style={styles.primaryButtonText}>
-                {saving ? "儲存中..." : ownReview ? "更新心得" : "提交心得"}
-              </Text>
+              <Text style={styles.primaryButtonText}>{joining ? "Joining..." : "Join this Club"}</Text>
             </TouchableOpacity>
+          )}
+
+          {!isParticipant && isRevealed && (
+            <Text style={styles.mutedText}>This club has ended, so you can&apos;t join anymore.</Text>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Reviews</Text>
+
+          <View style={styles.notice}>
+            <Ionicons name={isRevealed ? "lock-open-outline" : "lock-closed-outline"} size={16} color={colors.caption} />
+            <Text style={styles.noticeText}>
+              {isRevealed
+                ? "The deadline has passed. Reviews you can read are shown below."
+                : "Other members' reviews stay hidden until the deadline."}
+            </Text>
           </View>
-        )}
 
-        {!isParticipant && !isRevealed && (
-          <Text style={styles.mutedText}>
-            加入活動後，就可以提交自己的心得。
-          </Text>
-        )}
+          {canReview && (
+            <View style={styles.reviewEditor}>
+              <Text style={styles.label}>Your review</Text>
+              <TextInput
+                style={styles.reviewInput}
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="How did this album make you feel?"
+                placeholderTextColor={colors.placeholder}
+                multiline
+                textAlignVertical="top"
+                maxLength={5000}
+              />
+              <Text style={styles.characterCount}>{draft.length} / 5000</Text>
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={() => void handleSaveReview()}
+                disabled={saving}
+              >
+                <Text style={styles.primaryButtonText}>
+                  {saving ? "Saving..." : ownReview ? "Update review" : "Submit review"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
-        {isRevealed && !isParticipant && (
-          <Text style={styles.mutedText}>
-            你不是這個活動的參與者，目前沒有可讀取的心得。
-          </Text>
-        )}
+          {!isParticipant && !isRevealed && (
+            <Text style={styles.mutedText}>Join this club to post your review.</Text>
+          )}
 
-        {reviews.length === 0 ? (
-          <Text style={styles.mutedText}>
-            {isRevealed ? "目前沒有可顯示的心得。" : "目前還沒有心得。"}
-          </Text>
-        ) : (
-          reviews.map((review) => {
-            const participant = participants.find(
-              (item) => item.user_id === review.user_id
-            );
+          {isRevealed && !isParticipant && (
+            <Text style={styles.mutedText}>
+              You&apos;re not a member of this club, so there are no reviews to show.
+            </Text>
+          )}
 
+          {isRevealed && isParticipant && visibleReviews.length === 0 && (
+            <Text style={styles.mutedText}>No reviews to show yet.</Text>
+          )}
+
+          {visibleReviews.map((review) => {
+            const participant = participants.find((item) => item.user_id === review.user_id);
             return (
               <View key={review.id} style={styles.reviewCard}>
                 <View style={styles.reviewHeader}>
                   <Text style={styles.reviewAuthor}>
                     {participant?.username ?? "User"}
-                    {review.user_id === currentUserId ? " · 你" : ""}
+                    {review.user_id === currentUserId ? " · You" : ""}
                   </Text>
-                  <Text style={styles.reviewDate}>
-                    {formatDate(review.updated_at)}
-                  </Text>
+                  <Text style={styles.reviewDate}>{formatClubDate(review.updated_at)}</Text>
                 </View>
                 <Text style={styles.reviewContent}>{review.content}</Text>
               </View>
             );
-          })
-        )}
-      </View>
-    </ScrollView>
+          })}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#eeeeee",
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 48,
-  },
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-    backgroundColor: "#eeeeee",
-  },
-  loadingText: {
-    marginTop: 12,
-    color: "#666666",
-  },
-  errorText: {
-    color: "#a33a3a",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  backButton: {
-    marginBottom: 20,
-    alignSelf: "flex-start",
-  },
-  backText: {
-    color: "#555555",
-    fontSize: 15,
-  },
-  header: {
-    marginBottom: 20,
-  },
-  eyebrow: {
-    color: "#888888",
-    fontSize: 11,
-    letterSpacing: 3,
-    marginBottom: 10,
-  },
-  title: {
-    color: "#222222",
-    fontSize: 28,
-    fontWeight: "700",
-    marginBottom: 12,
-  },
-  statusPill: {
-    alignSelf: "flex-start",
-    backgroundColor: "#dddddd",
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  statusText: {
-    color: "#444444",
-    fontSize: 12,
-  },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 14,
-    padding: 18,
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#222222",
-    marginBottom: 16,
-  },
-  infoLabel: {
-    color: "#888888",
-    fontSize: 12,
-    marginTop: 10,
-    marginBottom: 4,
-  },
-  infoValue: {
-    color: "#333333",
-    fontSize: 15,
-  },
-  albumTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#222222",
-  },
-  albumArtist: {
-    fontSize: 15,
-    color: "#666666",
-    marginTop: 6,
-  },
-  albumMeta: {
-    fontSize: 12,
-    color: "#999999",
-    marginTop: 10,
-  },
-  participantRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eeeeee",
-  },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#dddddd",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  avatarText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#444444",
-  },
-  participantInfo: {
-    flex: 1,
-  },
-  participantName: {
-    fontSize: 14,
-    color: "#333333",
-    fontWeight: "600",
-  },
-  participantDate: {
-    fontSize: 11,
-    color: "#999999",
-    marginTop: 3,
-  },
-  primaryButton: {
-    backgroundColor: "#222222",
-    borderRadius: 10,
-    padding: 14,
-    alignItems: "center",
-    marginTop: 16,
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  secondaryButton: {
-    padding: 12,
-    marginBottom: 8,
-  },
-  secondaryButtonText: {
-    color: "#444444",
-  },
-  joinedText: {
-    color: "#47734d",
-    fontSize: 13,
-    marginTop: 14,
-  },
-  mutedText: {
-    color: "#888888",
-    fontSize: 13,
-    lineHeight: 20,
-    marginTop: 8,
-  },
-  notice: {
-    color: "#777777",
-    fontSize: 12,
-    lineHeight: 19,
-    marginBottom: 12,
-  },
-  reviewEditor: {
-    marginTop: 8,
-    marginBottom: 18,
-  },
-  reviewInput: {
-    minHeight: 130,
-    borderWidth: 1,
-    borderColor: "#dddddd",
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 14,
-    color: "#333333",
-    backgroundColor: "#fafafa",
-  },
-  characterCount: {
-    color: "#999999",
-    fontSize: 11,
-    textAlign: "right",
-    marginTop: 6,
-  },
-  reviewCard: {
-    borderTopWidth: 1,
-    borderTopColor: "#eeeeee",
-    paddingTop: 14,
-    marginTop: 14,
-  },
-  reviewHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  reviewAuthor: {
-    color: "#333333",
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  reviewDate: {
-    color: "#999999",
-    fontSize: 10,
-  },
-  reviewContent: {
-    color: "#555555",
-    fontSize: 14,
-    lineHeight: 22,
-  },
-});
+function createStyles(c: Palette) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: c.background,
+    },
+    content: {
+      paddingTop: 20,
+      paddingHorizontal: 22,
+      paddingBottom: 32,
+      gap: 16,
+    },
+    center: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+      backgroundColor: c.background,
+    },
+    loadingText: {
+      marginTop: 12,
+      color: c.caption,
+    },
+    errorText: {
+      color: c.danger,
+      textAlign: "center",
+      marginBottom: 16,
+    },
+    backButton: {
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      minHeight: 44,
+    },
+    backText: {
+      color: c.accent,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+    header: {
+      alignItems: "flex-start",
+      gap: 8,
+    },
+    title: {
+      ...TYPE.headline,
+      color: c.text,
+    },
+    card: {
+      backgroundColor: c.card,
+      borderRadius: 6,
+      padding: 18,
+      gap: 14,
+    },
+    cardTitle: {
+      ...TYPE.cardTitle,
+      color: c.text,
+    },
+    infoRows: {
+      gap: 12,
+    },
+    infoRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 12,
+    },
+    infoLabel: {
+      fontSize: 13,
+      color: c.caption,
+    },
+    infoValue: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: c.text,
+    },
+    albumRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+    },
+    albumInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: 4,
+    },
+    albumTitle: {
+      ...TYPE.cardTitle,
+      color: c.text,
+    },
+    albumArtist: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: c.caption,
+    },
+    albumMeta: {
+      fontSize: 12,
+      lineHeight: 16,
+      color: c.caption,
+    },
+    memberList: {
+      gap: 12,
+    },
+    memberRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    avatar: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: c.elevated,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    hostAvatar: {
+      backgroundColor: c.accentSoft,
+    },
+    avatarText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.text,
+    },
+    hostAvatarText: {
+      color: c.accentInk,
+    },
+    memberName: {
+      flex: 1,
+      fontSize: 14,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: c.text,
+    },
+    primaryButton: {
+      height: 52,
+      borderRadius: 14,
+      backgroundColor: c.button,
+      alignItems: "center",
+      justifyContent: "center",
+      ...glowShadow(c),
+    },
+    retryButton: {
+      alignSelf: "stretch",
+    },
+    primaryButtonText: {
+      color: c.buttonText,
+      fontSize: 15,
+      fontWeight: "700",
+    },
+    secondaryButton: {
+      padding: 12,
+      marginBottom: 8,
+    },
+    secondaryButtonText: {
+      color: c.accent,
+      fontWeight: "600",
+    },
+    mutedText: {
+      color: c.caption,
+      fontSize: 13,
+      lineHeight: 20,
+    },
+    notice: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      padding: 12,
+      borderRadius: 12,
+      backgroundColor: c.elevated,
+    },
+    noticeText: {
+      flex: 1,
+      color: c.caption,
+      fontSize: 13,
+      lineHeight: 20,
+    },
+    reviewEditor: {
+      gap: 8,
+    },
+    label: {
+      ...TYPE.label,
+      color: c.text,
+    },
+    reviewInput: {
+      minHeight: 120,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 12,
+      padding: 14,
+      fontSize: 14,
+      lineHeight: 22,
+      color: c.text,
+      backgroundColor: c.background,
+    },
+    characterCount: {
+      color: c.caption,
+      fontSize: 12,
+      textAlign: "right",
+      marginBottom: 6,
+    },
+    reviewCard: {
+      gap: 8,
+      padding: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.background,
+    },
+    reviewHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "baseline",
+      gap: 8,
+    },
+    reviewAuthor: {
+      color: c.text,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+    reviewDate: {
+      color: c.caption,
+      fontSize: 12,
+    },
+    reviewContent: {
+      color: c.text,
+      fontSize: 14,
+      lineHeight: 22,
+    },
+  });
+}

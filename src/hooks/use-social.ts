@@ -204,28 +204,35 @@ export function useSocial(session: Session) {
   // CHANGE AVATAR
 
   // ----------------------------------------
-  const changeAvatar=async () => {
+  const changeAvatar=async (source: "library"|"camera"="library") => {
     if(uploadingAvatar) return;
     setUploadingAvatar(true);
     try {
-      // 1. 取得相簿使用權限
-      const permission=
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      // 1. 取得相簿或相機使用權限
+      const useCamera=source==="camera";
+      const permission=useCamera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if(!permission.granted) {
         Alert.alert(
           "Permission required",
-          "Please allow access to your photo library."
+          useCamera
+            ? "Please allow access to your camera."
+            : "Please allow access to your photo library."
         );
         return;
       }
-      // 2. 開啟相簿
-      const result=await ImagePicker.launchImageLibraryAsync({
+      // 2. 開啟相簿或相機
+      const options: ImagePicker.ImagePickerOptions={
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
         base64: true,
-      });
+      };
+      const result=useCamera
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
       // 使用者取消選擇
       if(result.canceled) return;
       const asset=result.assets[0];

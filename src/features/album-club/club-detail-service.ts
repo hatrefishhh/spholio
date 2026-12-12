@@ -1,4 +1,4 @@
-﻿import { supabase } from "../../../lib/supabase";
+import { supabase } from "../../../lib/supabase";
 import type { Club } from "./types";
 
 export interface ClubParticipant {
@@ -31,7 +31,7 @@ export async function getClubDetail(
 
   if (authError) throw authError;
   if (!authData.user) {
-    throw new Error("請先登入才能查看活動。");
+    throw new Error("Please sign in to view this club.");
   }
 
   const currentUserId = authData.user.id;
@@ -44,7 +44,7 @@ export async function getClubDetail(
 
   if (clubError) throw clubError;
   if (!clubData) {
-    throw new Error("找不到這個 Album Club 活動。");
+    throw new Error("Couldn't find this Album Club.");
   }
 
   const { data: participantRows, error: participantError } =
@@ -105,7 +105,7 @@ export async function joinClub(clubId: string): Promise<void> {
 
   if (authError) throw authError;
   if (!authData.user) {
-    throw new Error("請先登入才能加入活動。");
+    throw new Error("Please sign in to join this club.");
   }
 
   const { error } = await supabase
@@ -127,14 +127,14 @@ export async function saveClubReview(
 
   if (authError) throw authError;
   if (!authData.user) {
-    throw new Error("請先登入才能提交心得。");
+    throw new Error("Please sign in to post a review.");
   }
 
   const userId = authData.user.id;
   const trimmedContent = content.trim();
 
   if (!trimmedContent) {
-    throw new Error("心得內容不能為空。");
+    throw new Error("Your review can't be empty.");
   }
 
   const { data: existingReview, error: findError } = await supabase

@@ -1,9 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { useFonts } from 'expo-font';
-import { NotoSerif_400Regular, NotoSerif_600SemiBold, NotoSerif_700Bold } from '@expo-google-fonts/noto-serif';
-import { ActivityIndicator, StatusBar, Text, View } from 'react-native';
+import { ActivityIndicator, StatusBar, View } from 'react-native';
 import { useSession } from '@/hooks/use-session';
 import { useSocial } from '@/hooks/use-social';
 import { useSocialTheme } from '@/hooks/use-social-theme';
@@ -20,9 +18,9 @@ function SocialData({ session, children }: { session: Session; children: ReactNo
 export function AppProvider({ children }: { children: ReactNode }) {
   const theme = useSocialTheme();
   const auth = useSession();
-  const [fontsLoaded, fontError] = useFonts({ NotoSerif_400Regular, NotoSerif_600SemiBold, NotoSerif_700Bold });
-  const content = fontError ? <View style={theme.styles.center}><Text style={theme.styles.errorText}>Font loading error: {fontError.message}</Text></View>
-    : !fontsLoaded || !theme.themeReady || auth.loading ? <View style={theme.styles.center}><ActivityIndicator size="large" color={theme.colors.accent} /></View>
+  // The app uses the phone's own system font, so there are no fonts to load.
+  const content = !theme.themeReady || auth.loading
+    ? <View style={theme.styles.center}><ActivityIndicator size="large" color={theme.colors.accent} /></View>
     : children;
   return <AppContext.Provider value={{ ...theme, ...auth }}>
     <StatusBar barStyle={theme.darkMode ? 'light-content' : 'dark-content'} />

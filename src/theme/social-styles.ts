@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { type Palette } from './social-theme';
+import { TYPE, type Palette } from './social-theme';
 export function createStyles(c: Palette) {
   return StyleSheet.create({
     center: {
@@ -47,14 +47,12 @@ export function createStyles(c: Palette) {
       lineHeight: 50,
     },
     title: {
-      fontWeight: "700",
-      fontSize: 28,
-      lineHeight: 41,
+      ...TYPE.title,
       color: c.text,
     },
     subtitle: {
       fontSize: 13,
-      color: c.muted,
+      color: c.caption,
       marginTop: 9,
       marginBottom: 24,
     },
@@ -105,8 +103,8 @@ export function createStyles(c: Palette) {
     },
     listContent: {
       paddingHorizontal: 0,
-      paddingTop: 22,
-      paddingBottom: 30,
+      paddingTop: 28,
+      paddingBottom: 32,
       flexGrow: 1,
     },
     headerContent: {
@@ -123,10 +121,10 @@ export function createStyles(c: Palette) {
       flex: 1,
     },
     themeButton: {
-      width: 42,
-      height: 42,
+      width: 44,
+      height: 44,
       backgroundColor: c.card,
-      borderRadius: 21,
+      borderRadius: 22,
       borderWidth: 1,
       borderColor: c.border,
       alignItems: "center",
@@ -157,13 +155,12 @@ export function createStyles(c: Palette) {
       marginBottom: 16,
     },
     sectionTitle: {
-      fontWeight: "700",
-      fontSize: 19,
+      ...TYPE.section,
       color: c.text,
     },
     sectionCount: {
-      fontSize: 11,
-      color: c.muted,
+      fontSize: 12,
+      color: c.caption,
     },
     // ------------------------------------
     // POST CARD
@@ -251,68 +248,92 @@ export function createStyles(c: Palette) {
     // PROFILE
     // ------------------------------------
     profileCard: {
-      fontWeight: "700",
       borderWidth: 1,
       borderColor: c.border,
-      borderRadius: 8,
+      borderRadius: 18,
+      backgroundColor: c.card,
       alignItems: "center",
-      padding: 24,
+      paddingVertical: 24,
+      paddingHorizontal: 20,
       marginTop: 22,
-      marginBottom: 25,
+    },
+    avatarPicker: {
+      width: 72,
+      height: 72,
     },
     profileAvatar: {
-      width: 70,
-      height: 70,
-      borderRadius: 35,
+      width: 72,
+      height: 72,
+      borderRadius: 36,
       backgroundColor: c.accentSoft,
+      borderWidth: 2,
+      borderColor: c.accentLine,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 14,
     },
     profileAvatarText: {
       fontSize: 30,
-      color: c.accent,
-    },
-    avatarPicker: {
-      alignItems: "center",
+      fontWeight: "700",
+      color: c.accentInk,
     },
     profileImage: {
-      width: 70,
-      height: 70,
-      borderRadius: 35,
-      marginBottom: 14,
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      borderWidth: 2,
+      borderColor: c.accentLine,
       backgroundColor: c.accentSoft,
     },
-    changePhotoText: {
-      fontSize: 12,
-      color: c.accent,
-      marginBottom: 14,
+    avatarBadge: {
+      position: "absolute",
+      right: -3,
+      bottom: -3,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: c.card,
+      backgroundColor: c.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarBusy: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      borderRadius: 36,
+      backgroundColor: "rgba(0, 0, 0, 0.45)",
+      alignItems: "center",
+      justifyContent: "center",
     },
     profileName: {
       fontWeight: "700",
       fontSize: 21,
+      lineHeight: 28,
       color: c.text,
-    },
-    profileEmail: {
-      fontSize: 11,
-      color: c.muted,
-      marginTop: 6,
-    },
-    profileCount: {
-      fontSize: 12,
-      color: c.muted,
-      marginTop: 18,
-      marginBottom: 16,
+      marginTop: 14,
     },
     logoutButton: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 7,
-      paddingVertical: 7,
+      gap: 6,
+      minHeight: 44,
+      paddingHorizontal: 12,
+      marginTop: 8,
     },
     logoutText: {
-      fontSize: 12,
-      color: c.heart,
+      fontSize: 13,
+      fontWeight: "600",
+      color: c.danger,
+    },
+    profileDivider: {
+      alignSelf: "stretch",
+      height: 1,
+      backgroundColor: c.border,
+      marginTop: 14,
+      marginBottom: 18,
     },
     // ------------------------------------
     // FIXED BOTTOM NAVIGATION
@@ -322,7 +343,7 @@ export function createStyles(c: Palette) {
       backgroundColor: c.card,
       borderTopWidth: 1,
       borderTopColor: c.border,
-      paddingTop: 12,
+      paddingTop: 10,
       paddingBottom: 8,
     },
     tabButton: {
@@ -338,6 +359,7 @@ export function createStyles(c: Palette) {
     },
     activeTabText: {
       color: c.accent,
+      fontWeight: "600",
     },
     composerRow: {
       flexDirection: "row",

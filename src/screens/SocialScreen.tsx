@@ -22,6 +22,8 @@ export function SocialScreen({
   styles,
 }: SocialProps & { model: ReturnType<typeof useSocial>; tab: Tab }) {
   const model = { ...sharedModel, visibleNotes: tab === "home" ? sharedModel.notes : sharedModel.notes.filter((note) => note.user_id === session.user.id) };
+  // Posts are only shown in the feed; the profile page no longer lists them.
+  const showPosts = tab === "home";
   const { avatarPaths, likedNotes, likingId, refreshing, refreshNotes, visibleNotes }=model;
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -34,7 +36,7 @@ export function SocialScreen({
         key={tab}
         style={styles.list}
         contentContainerStyle={styles.listContent}
-        data={visibleNotes}
+        data={showPosts ? visibleNotes : []}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -75,16 +77,14 @@ export function SocialScreen({
             )}
             {/* SECTION HEADING:
                 ALSO SCROLLS WITH POSTS */}
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                {tab==="home"
-                  ? "The Feed"
-                  :"My Posts"}
-              </Text>
-              <Text style={styles.sectionCount}>
-                {visibleNotes.length} posts
-              </Text>
-            </View>
+            {showPosts && (
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>The Feed</Text>
+                <Text style={styles.sectionCount}>
+                  {visibleNotes.length} posts
+                </Text>
+              </View>
+            )}
           </View>
         }
         // ==================================
@@ -96,7 +96,7 @@ export function SocialScreen({
         // ==================================
         // EMPTY STATE
         // ==================================
-        ListEmptyComponent={
+        ListEmptyComponent={showPosts ? (
           <View style={styles.emptyContainer}>
             <Ionicons
               name="document-text-outline"
@@ -104,12 +104,10 @@ export function SocialScreen({
               color={colors.placeholder}
             />
             <Text style={styles.empty}>
-              {tab==="home"
-                ? "No posts yet. Start the conversation."
-                :"You haven't shared anything yet."}
+              No posts yet. Start the conversation.
             </Text>
           </View>
-        }
+        ) : undefined}
       />
     </SafeAreaView>
   );

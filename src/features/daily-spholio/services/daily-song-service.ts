@@ -32,9 +32,9 @@ export function getTaipeiDateKey(date: Date = new Date()): string {
  * 顯示台灣時區的日期
  */
 export function formatTaipeiDate(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat('zh-TW', {
+  // e.g. "Saturday, December 12"
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Taipei',
-    year: 'numeric',
     month: 'long',
     day: 'numeric',
     weekday: 'long',
