@@ -24,19 +24,6 @@ type Artist = {
   genres?: string[];
 };
 
-type RecentTrack = {
-  played_at: string;
-  track: {
-    id: string;
-    name: string;
-    artists: { name: string }[];
-    album: {
-      name: string;
-      images?: { url: string }[];
-    };
-  };
-};
-
 type ListeningSession = {
   track_id: string | null;
   track_name: string | null;
@@ -44,6 +31,12 @@ type ListeningSession = {
   album_name: string | null;
   album_image: string | null;
   listened_seconds: number;
+  started_at: string;
+};
+
+type RecentArtistStat = {
+  name: string;
+  seconds: number;
 };
 
 type FavoriteAlbum = {
@@ -60,15 +53,6 @@ type FavoriteSong = {
   image: string | null;
   seconds: number;
 };
-
-function formatListeningTime(seconds: number) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-
-  if (hours > 0) return `${hours} 小時 ${minutes} 分`;
-  if (minutes > 0) return `${minutes} 分鐘`;
-  return `${seconds} 秒`;
-}
 
 function getWeekRange() {
   const now = new Date();
@@ -100,17 +84,6 @@ function getWeekStart() {
   return monday;
 }
 
-function isToday(dateString: string) {
-  const date = new Date(dateString);
-  const today = new Date();
-
-  return (
-    date.getFullYear() === today.getFullYear() &&
-    date.getMonth() === today.getMonth() &&
-    date.getDate() === today.getDate()
-  );
-}
-
 export function SpotifyConnection({
   userId,
   textColor,
@@ -120,7 +93,9 @@ export function SpotifyConnection({
 }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [artists, setArtists] = useState<Artist[]>([]);
-  const [tracks, setTracks] = useState<RecentTrack[]>([]);
+  const [recentArtists, setRecentArtists] = useState<RecentArtistStat[]>([]);
+  const [recentSessions, setRecentSessions] = useState<ListeningSession[]>([]);
+
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
@@ -131,13 +106,14 @@ export function SpotifyConnection({
     useState<FavoriteSong[]>([]);
   const [favoriteLoading, setFavoriteLoading] = useState(true);
 
-  // 恢復本週聆聽時間
   const [weeklySeconds, setWeeklySeconds] = useState(0);
   const [weeklyLoading, setWeeklyLoading] = useState(true);
 
   const alive = useRef(true);
   const starting = useRef(false);
   const sequence = useRef(0);
+  // 暫存已取得的藝人圖片，避免每分鐘重複搜尋
+  const artistImageCache = useRef(new Map<string, Artist>());
 
   const secondaryColor = `${textColor}99`;
   const weekRange = getWeekRange();
@@ -149,41 +125,50 @@ export function SpotifyConnection({
     weekday: 'long',
   });
 
-  const invoke = useCallback(async <T,>(
-    action: string
+  // 呼叫 Supabase Edge Function
+  const invoke = useCallback(
+  async <T,>(
+    action: string,
+    extra?: { names: string[] }
   ): Promise<T> => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-    if (session?.user.id !== userId) {
-      throw new Error('請重新登入 Spholio。');
-    }
-
-    const { data, error } =
-      await supabase.functions.invoke('spotify-connect', {
-        body: { action },
-      });
-
-    if (error) {
-      const context = (error as { context?: Response }).context;
-      let detail = error.message;
-
-      if (context) {
-        try {
-          const body = await context.clone().json();
-          detail = body.error || body.message || detail;
-        } catch {
-          detail = `${detail}（HTTP ${context.status}）`;
-        }
+      if (session?.user.id !== userId) {
+        throw new Error('請重新登入 Spholio。');
       }
 
-      throw new Error(detail);
-    }
+      const { data, error } =
+        await supabase.functions.invoke('spotify-connect', {
+          body: {
+              action,
+              ...extra,
+            },
+        });
 
-    return data as T;
-  }, [userId]);
+      if (error) {
+        const context = (error as { context?: Response }).context;
+        let detail = error.message;
 
+        if (context) {
+          try {
+            const body = await context.clone().json();
+            detail = body.error || body.message || detail;
+          } catch {
+            detail = `${detail}（HTTP ${context.status}）`;
+          }
+        }
+
+        throw new Error(detail);
+      }
+
+      return data as T;
+    },
+    [userId]
+  );
+
+  // 更新 Spotify 連結狀態與藝人圖片資料
   const refresh = useCallback(async () => {
     const request = ++sequence.current;
 
@@ -197,21 +182,11 @@ export function SpotifyConnection({
 
       if (!data.connected) {
         setArtists([]);
-        setTracks([]);
         return;
       }
 
       setLoadingData(true);
 
-      const [artistData, trackData] = await Promise.all([
-        invoke<{ artists: Artist[] }>('top-artists'),
-        invoke<{ tracks: RecentTrack[] }>('recently-played'),
-      ]);
-
-      if (!alive.current || request !== sequence.current) return;
-
-      setArtists((artistData.artists || []).slice(0, 3));
-      setTracks((trackData.tracks || []).slice(0, 10));
     } catch (error) {
       if (alive.current && request === sequence.current) {
         setMessage(
@@ -225,7 +200,82 @@ export function SpotifyConnection({
     }
   }, [invoke]);
 
-  // 本週聆聽時間統計
+  // 根據最近常聽藝人搜尋 Spotify 圖片，並使用快取
+  useEffect(() => {
+    if (!status?.connected || recentArtists.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadArtistImages = async () => {
+      const names = recentArtists.map((artist) => artist.name);
+
+      // 先使用已經取得的圖片
+      const cachedArtists = names
+        .map((name) => artistImageCache.current.get(name.toLowerCase()))
+        .filter((artist): artist is Artist => !!artist);
+
+      if (cachedArtists.length > 0 && !cancelled) {
+        setArtists((previous) => {
+          const merged = new Map(
+            previous.map((artist) => [artist.name.toLowerCase(), artist])
+          );
+
+          cachedArtists.forEach((artist) => {
+            merged.set(artist.name.toLowerCase(), artist);
+          });
+
+          return Array.from(merged.values());
+        });
+      }
+
+      // 只搜尋尚未取得過的藝人
+      const missingNames = names.filter(
+        (name) => !artistImageCache.current.has(name.toLowerCase())
+      );
+
+      if (missingNames.length === 0) return;
+
+      try {
+        const data = await invoke<{ artists: Artist[] }>(
+          'artist-images',
+          { names: missingNames }
+        );
+        console.log('搜尋的藝人：', missingNames);
+        console.log('後端回傳的藝人圖片：', data.artists);
+        if (cancelled || !alive.current) return;
+
+        const returnedArtists = data.artists || [];
+
+        returnedArtists.forEach((artist) => {
+          artistImageCache.current.set(
+            artist.name.toLowerCase(),
+            artist
+          );
+        });
+
+        // 保留所有目前常聽藝人的圖片資料
+        const updatedArtists = names
+          .map((name) =>
+            artistImageCache.current.get(name.toLowerCase())
+          )
+          .filter((artist): artist is Artist => !!artist);
+
+        setArtists(updatedArtists);
+      } catch (error) {
+        // 搜尋失敗時不清除原本已經取得的照片
+        console.error('取得藝人圖片失敗：', error);
+      }
+    };
+
+    void loadArtistImages();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [status?.connected, recentArtists, invoke]);
+  // 本週聆聽時間
   const loadWeeklyStats = useCallback(async () => {
     try {
       const weekStart = getWeekStart();
@@ -259,6 +309,79 @@ export function SpotifyConnection({
     }
   }, [userId]);
 
+  // 最近 7 天：常聽藝人與播放紀錄
+  const loadRecentStats = useCallback(async () => {
+    try {
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+      const pageSize = 1000;
+      let from = 0;
+
+      const allRows: ListeningSession[] = [];
+
+      while (true) {
+        const { data, error } = await supabase
+          .from('spotify_listening_sessions')
+          .select(
+            'track_id, track_name, artist_name, album_name, album_image, listened_seconds, started_at'
+          )
+          .eq('user_id', userId)
+          .gte('started_at', sevenDaysAgo.toISOString())
+          .order('started_at', { ascending: false })
+          .range(from, from + pageSize - 1);
+
+        if (error) throw error;
+
+        const rows = (data ?? []) as ListeningSession[];
+
+        allRows.push(...rows);
+
+        if (rows.length < pageSize) break;
+
+        from += pageSize;
+      }
+
+      // 統計藝人聆聽時間
+      const artistMap = new Map<string, number>();
+      const artistNames = new Map<string, string>();
+
+      for (const item of allRows) {
+        const names = item.artist_name?.split(',') || [];
+        const seconds = Math.max(
+          0,
+          Number(item.listened_seconds) || 0
+        );
+
+        for (const rawName of names) {
+          const name = rawName.trim();
+          if (!name) continue;
+
+          const key = name.toLowerCase();
+
+          artistNames.set(key, artistNames.get(key) || name);
+          artistMap.set(key, (artistMap.get(key) || 0) + seconds);
+        }
+      }
+
+      const sortedArtists = Array.from(artistMap.entries())
+        .map(([key, seconds]) => ({
+          name: artistNames.get(key) || key,
+          seconds,
+        }))
+        .sort((a, b) => b.seconds - a.seconds)
+        .slice(0, 3);
+
+      if (alive.current) {
+        setRecentArtists(sortedArtists);
+        setRecentSessions(allRows.slice(0, 10));
+      }
+    } catch (error) {
+      console.error('讀取最近 7 天紀錄失敗：', error);
+    }
+  }, [userId]);
+
+  // 最喜歡的專輯與歌曲：保留原本累積統計方式
   const loadFavoriteStats = useCallback(async () => {
     try {
       const albumMap = new Map<string, FavoriteAlbum>();
@@ -271,7 +394,7 @@ export function SpotifyConnection({
         const { data, error } = await supabase
           .from('spotify_listening_sessions')
           .select(
-            'track_id, track_name, artist_name, album_name, album_image, listened_seconds'
+            'track_id, track_name, artist_name, album_name, album_image, listened_seconds, started_at'
           )
           .eq('user_id', userId)
           .order('started_at', { ascending: false })
@@ -339,6 +462,7 @@ export function SpotifyConnection({
         }
 
         if (rows.length < pageSize) break;
+
         from += pageSize;
       }
 
@@ -357,20 +481,25 @@ export function SpotifyConnection({
     } catch (error) {
       console.error('讀取喜歡的歌曲與專輯失敗：', error);
     } finally {
-      if (alive.current) setFavoriteLoading(false);
+      if (alive.current) {
+        setFavoriteLoading(false);
+      }
     }
   }, [userId]);
 
+  // 初次載入、每分鐘更新、返回 App 時更新
   useEffect(() => {
     alive.current = true;
 
     void refresh();
     void loadWeeklyStats();
     void loadFavoriteStats();
+    void loadRecentStats();
 
     const timer = setInterval(() => {
       void loadWeeklyStats();
       void loadFavoriteStats();
+      void loadRecentStats();
     }, 60_000);
 
     const listener = AppState.addEventListener('change', state => {
@@ -378,6 +507,7 @@ export function SpotifyConnection({
         void refresh();
         void loadWeeklyStats();
         void loadFavoriteStats();
+        void loadRecentStats();
       }
     });
 
@@ -386,8 +516,14 @@ export function SpotifyConnection({
       listener.remove();
       clearInterval(timer);
     };
-  }, [refresh, loadWeeklyStats, loadFavoriteStats]);
+  }, [
+    refresh,
+    loadWeeklyStats,
+    loadFavoriteStats,
+    loadRecentStats,
+  ]);
 
+  // Spotify 重新連結
   async function connect() {
     if (starting.current) return;
 
@@ -423,8 +559,6 @@ export function SpotifyConnection({
       }
     }
   }
-
-  const todayTracks = tracks.filter(item => isToday(item.played_at));
 
   return (
     <View style={styles.container}>
@@ -481,7 +615,7 @@ export function SpotifyConnection({
             </Text>
           )}
 
-          {/* 本週聆聽時間：保留原本區塊 */}
+          {/* 本週聆聽時間 */}
           <View style={styles.weeklyCard}>
             <Text style={[styles.weeklyTitle, { color: textColor }]}>
               本週聆聽時間
@@ -508,61 +642,76 @@ export function SpotifyConnection({
           <View style={styles.columns}>
             {/* Left column */}
             <View style={styles.leftColumn}>
-              {/* Favorite Artists */}
+              {/* 最近常聽藝人 */}
               <View style={styles.section}>
                 <Text style={[styles.sectionTitle, { color: textColor }]}>
-                  喜歡的藝人
+                  最近常聽藝人
                 </Text>
 
-                {artists.length === 0 && !loadingData ? (
+                {recentArtists.length === 0 ? (
                   <Text style={[styles.emptyText, { color: secondaryColor }]}>
-                    目前沒有藝人資料
+                    最近還沒有聆聽紀錄
                   </Text>
                 ) : (
-                  artists.map((artist, index) => (
-                    <View
-                      key={artist.id}
-                      style={[
-                        styles.artistCard,
-                        index === 0 && styles.firstArtistCard,
-                      ]}
-                    >
-                      {artist.images?.[0]?.url ? (
-                        <Image
-                          source={{ uri: artist.images[0].url }}
-                          style={[
-                            styles.artistImage,
-                            index === 0 && styles.firstArtistImage,
-                          ]}
-                        />
-                      ) : (
-                        <View
-                          style={[
-                            styles.artistImage,
-                            index === 0 && styles.firstArtistImage,
-                            styles.imagePlaceholder,
-                          ]}
-                        />
-                      )}
+                  recentArtists.map((artist, index) => {
+                    const matchedArtist = artists.find(
+                      item =>
+                        item.name.toLowerCase() ===
+                        artist.name.toLowerCase()
+                    );
 
-                      <View style={styles.artistInfo}>
-                        <Text style={[styles.artistRank, { color: secondaryColor }]}>
-                          #{index + 1}
-                        </Text>
+                    const image = matchedArtist?.images?.[0]?.url;
 
-                        <Text
-                          style={[
-                            styles.artistName,
-                            { color: textColor },
-                            index === 0 && styles.firstArtistName,
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {artist.name}
-                        </Text>
+                    return (
+                      <View
+                        key={artist.name}
+                        style={[
+                          styles.artistCard,
+                          index === 0 && styles.firstArtistCard,
+                        ]}
+                      >
+                        {image ? (
+                          <Image
+                            source={{ uri: image }}
+                            style={[
+                              styles.artistImage,
+                              index === 0 && styles.firstArtistImage,
+                            ]}
+                          />
+                        ) : (
+                          <View
+                            style={[
+                              styles.artistImage,
+                              index === 0 && styles.firstArtistImage,
+                              styles.imagePlaceholder,
+                            ]}
+                          />
+                        )}
+
+                        <View style={styles.artistInfo}>
+                          <Text
+                            style={[
+                              styles.artistRank,
+                              { color: secondaryColor },
+                            ]}
+                          >
+                            #{index + 1}
+                          </Text>
+
+                          <Text
+                            style={[
+                              styles.artistName,
+                              { color: textColor },
+                              index === 0 && styles.firstArtistName,
+                            ]}
+                            numberOfLines={2}
+                          >
+                            {artist.name}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  ))
+                    );
+                  })
                 )}
               </View>
 
@@ -631,18 +780,19 @@ export function SpotifyConnection({
                       <Text style={styles.musicNote}>♫</Text>
                     </View>
 
-                    <Text style={[styles.collectingText, { color: secondaryColor }]}>
+                    <Text
+                      style={[
+                        styles.collectingText,
+                        { color: secondaryColor },
+                      ]}
+                    >
                       聆聽紀錄累積中
                     </Text>
                   </View>
                 ) : (
                   <View style={styles.topSongsList}>
-                    {favoriteSongs.map((song, index) => (
+                    {favoriteSongs.map(song => (
                       <View key={song.id} style={styles.topSongItem}>
-                        <Text style={[styles.topSongRank, { color: secondaryColor }]}>
-                          {index + 1}
-                        </Text>
-
                         {song.image ? (
                           <Image
                             source={{ uri: song.image }}
@@ -660,22 +810,9 @@ export function SpotifyConnection({
                         <View style={styles.topSongInfo}>
                           <Text
                             style={[styles.topSongName, { color: textColor }]}
-                            numberOfLines={1}
+                            numberOfLines={2}
                           >
                             {song.name}
-                          </Text>
-
-                          <Text
-                            style={[styles.topSongArtist, { color: secondaryColor }]}
-                            numberOfLines={1}
-                          >
-                            {song.artist}
-                          </Text>
-
-                          <Text
-                            style={[styles.topSongDuration, { color: secondaryColor }]}
-                          >
-                            {formatListeningTime(song.seconds)}
                           </Text>
                         </View>
                       </View>
@@ -686,61 +823,70 @@ export function SpotifyConnection({
             </View>
           </View>
 
-          {/* Today's listening history */}
+          {/* 最近播放紀錄 */}
           <View style={styles.historySection}>
             <Text style={[styles.sectionTitle, { color: textColor }]}>
-              今日聆聽紀錄
+              最近播放紀錄
             </Text>
 
-            {todayTracks.length === 0 && !loadingData ? (
+            {recentSessions.length === 0 ? (
               <Text style={[styles.emptyText, { color: secondaryColor }]}>
-                今天還沒有取得播放紀錄
+                最近 7 天還沒有播放紀錄
               </Text>
             ) : (
-              todayTracks.map((item, index) => {
-                const track = item.track;
+              recentSessions.map((item, index) => (
+                <View
+                  key={`${item.track_id}-${item.started_at}-${index}`}
+                  style={styles.historyItem}
+                >
+                  {item.album_image ? (
+                    <Image
+                      source={{ uri: item.album_image }}
+                      style={styles.historyImage}
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.historyImage,
+                        styles.imagePlaceholder,
+                      ]}
+                    />
+                  )}
 
-                return (
-                  <View
-                    key={`${track.id}-${item.played_at}-${index}`}
-                    style={styles.historyItem}
-                  >
-                    {track.album.images?.[0]?.url ? (
-                      <Image
-                        source={{ uri: track.album.images[0].url }}
-                        style={styles.historyImage}
-                      />
-                    ) : (
-                      <View
-                        style={[styles.historyImage, styles.imagePlaceholder]}
-                      />
-                    )}
+                  <View style={styles.historyInfo}>
+                    <Text
+                      style={[
+                        styles.historySongName,
+                        { color: textColor },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.track_name || '未知歌曲'}
+                    </Text>
 
-                    <View style={styles.historyInfo}>
-                      <Text
-                        style={[styles.historySongName, { color: textColor }]}
-                        numberOfLines={1}
-                      >
-                        {track.name}
-                      </Text>
+                    <Text
+                      style={[
+                        styles.historyArtist,
+                        { color: secondaryColor },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.artist_name || '未知藝人'}
+                    </Text>
 
-                      <Text
-                        style={[styles.historyArtist, { color: secondaryColor }]}
-                        numberOfLines={1}
-                      >
-                        {track.artists.map(a => a.name).join(', ')}
-                      </Text>
-                    </View>
-
-                    <Text style={[styles.playedTime, { color: secondaryColor }]}>
-                      {new Date(item.played_at).toLocaleTimeString('zh-TW', {
+                    <Text
+                      style={{ color: secondaryColor, fontSize: 10 }}
+                    >
+                      {new Date(item.started_at).toLocaleString('zh-TW', {
+                        month: '2-digit',
+                        day: '2-digit',
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
                     </Text>
                   </View>
-                );
-              })
+                </View>
+              ))
             )}
           </View>
         </View>
@@ -795,7 +941,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  // 本週聆聽時間樣式
+  // 本週聆聽時間
   weeklyCard: {
     borderRadius: 16,
     padding: 18,
@@ -923,38 +1069,27 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   topSongsList: {
-    gap: 9,
+    gap: 18,
   },
   topSongItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  topSongRank: {
-    width: 15,
-    fontSize: 12,
-    fontWeight: '800',
+    gap: 10,
   },
   topSongImage: {
-    width: 38,
-    height: 38,
-    borderRadius: 5,
+    width: 50,
+    height: 50,
+    borderRadius: 7,
     backgroundColor: '#245617',
   },
   topSongInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
   },
   topSongName: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
-  },
-  topSongArtist: {
-    fontSize: 10,
-  },
-  topSongDuration: {
-    fontSize: 9,
+    lineHeight: 18,
   },
   historySection: {
     gap: 12,
@@ -967,8 +1102,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   historyImage: {
-    width: 46,
-    height: 46,
+    width: 58,
+    height: 58,
     borderRadius: 6,
     backgroundColor: '#888888',
   },
@@ -978,17 +1113,10 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   historySongName: {
-    fontSize: 13,
+    fontSize: 20,
     fontWeight: '700',
   },
   historyArtist: {
     fontSize: 11,
-  },
-  playedTime: {
-    fontSize: 11,
-  },
-  emptyText: {
-    fontSize: 12,
-    lineHeight: 18,
   },
 });

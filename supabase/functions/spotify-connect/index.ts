@@ -287,7 +287,7 @@ Deno.serve(async (request) => {
 
     const uid = auth.user.id;
 
-    const { action } = await request.json();
+    const { action, names } = await request.json();
 
     // =====================================
     // Start Spotify authorization
@@ -351,6 +351,7 @@ Deno.serve(async (request) => {
         'status',
         'top-artists',
         'recently-played',
+        'artist-images',
       ].includes(action)
     ) {
       return json(
@@ -531,6 +532,81 @@ Deno.serve(async (request) => {
       });
     }
 
+    // =====================================
+    // Search artist images
+    // =====================================
+
+    if (action === 'artist-images') {
+      stage = 'spotify-artist-images';
+
+      if (
+        !Array.isArray(names) ||
+        names.length > 3 ||
+        !names.every(
+          (name: unknown) =>
+            typeof name === 'string' &&
+            name.trim().length > 0 &&
+            name.length <= 200
+        )
+      ) {
+        return json(
+          { error: 'Invalid artist names' },
+          400
+        );
+      }
+
+      const results = [];
+
+      for (const rawName of names) {
+        const name = rawName.trim();
+
+        const params = new URLSearchParams({
+          q: `artist:"${name}"`,
+          type: 'artist',
+          limit: '5',
+        });
+
+        const response = await fetchSpotify(
+          `https://api.spotify.com/v1/search?${params.toString()}`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error('Cannot search Spotify artist');
+        }
+
+        const data = await response.json();
+
+        const normalizedName = name.toLowerCase();
+
+        const matchedArtist = (data.artists?.items || []).find(
+          (artist: { name: string }) =>
+            artist.name.trim().toLowerCase() === normalizedName
+        );
+
+        if (matchedArtist) {
+          results.push({
+            id: matchedArtist.id,
+            name,
+            images: matchedArtist.images || [],
+          });
+        } else {
+          results.push({
+            id: name,
+            name,
+            images: [],
+          });
+        }
+      }
+
+      return json({
+        artists: results,
+      });
+    }
     // =====================================
     // Get top artists
     // =====================================
