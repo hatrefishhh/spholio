@@ -587,18 +587,21 @@ Deno.serve(async (request) => {
           (artist: { name: string }) =>
             artist.name.trim().toLowerCase() === normalizedName
         );
-
+        console.log('藝人名稱：', name);
+        console.log('Spotify 回傳曲風：', matchedArtist?.genres);
         if (matchedArtist) {
           results.push({
             id: matchedArtist.id,
             name,
             images: matchedArtist.images || [],
+            genres: matchedArtist.genres || [],
           });
         } else {
           results.push({
             id: name,
             name,
             images: [],
+            genres: [],
           });
         }
       }

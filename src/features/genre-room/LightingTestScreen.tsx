@@ -43,6 +43,12 @@ type ArtistUnlock = {
   unlocked: boolean;
 };
 
+type GenreUnlock = {
+  name: string;
+  seconds: number;
+  unlocked: boolean;
+};  
+
 const UNLOCK_SECONDS = 10 * 60 * 60;
 
 const initialOrbit = (): Orbit => ({
@@ -233,8 +239,8 @@ export default function LightingTestScreen() {
   const [loaded, setLoaded] = useState(false);
 
   const [unlocks, setUnlocks] = useState<ArtistUnlock[]>([]);
+  const [genreUnlocks, setGenreUnlocks] = useState<GenreUnlock[]>([]);
   const [unlockLoading, setUnlockLoading] = useState(true);
-
   // 載入藝人聆聽時間與解鎖進度
   useEffect(() => {
     const loadUnlocks = async () => {
@@ -250,6 +256,7 @@ export default function LightingTestScreen() {
 
         if (!user) {
           setUnlocks([]);
+          setGenreUnlocks([]);
           return;
         }
 
@@ -260,39 +267,105 @@ export default function LightingTestScreen() {
 
         if (error) throw error;
 
-        const artistMap = new Map<string, ArtistUnlock>();
+        
+const artistMap = new Map<string, ArtistUnlock>();
 
-        (data ?? []).forEach((item) => {
-          const names = item.artist_name?.split(',') ?? [];
-          const seconds = Number(item.listened_seconds) || 0;
+(data ?? []).forEach((item) => {
+  const names = item.artist_name?.split(',') ?? [];
+  const seconds = Math.max(
+    0,
+    Number(item.listened_seconds) || 0
+  );
 
-          names.forEach((rawName) => {
-            const name = rawName.trim();
-            if (!name) return;
+  names.forEach((rawName) => {
+    const name = rawName.trim();
+    if (!name) return;
 
-            const key = name.toLowerCase();
-            const existing = artistMap.get(key);
+    const key = name.toLowerCase();
+    const existing = artistMap.get(key);
 
-            if (existing) {
-              existing.seconds += seconds;
-            } else {
-              artistMap.set(key, {
-                name,
-                seconds,
-                unlocked: false,
-              });
-            }
-          });
-        });
+    if (existing) {
+      existing.seconds += seconds;
+    } else {
+      artistMap.set(key, {
+        name,
+        seconds,
+        unlocked: false,
+      });
+    }
+  });
+});
 
-        const result = Array.from(artistMap.values())
-          .map((artist) => ({
-            ...artist,
-            unlocked: artist.seconds >= UNLOCK_SECONDS,
-          }))
-          .sort((a, b) => b.seconds - a.seconds);
+// 藝人解鎖進度
+const result = Array.from(artistMap.values())
+  .map((artist) => ({
+    ...artist,
+    unlocked: artist.seconds >= UNLOCK_SECONDS,
+  }))
+  .sort((a, b) => b.seconds - a.seconds);
 
-        setUnlocks(result);
+setUnlocks(result);
+
+// 取得聆聽時間最高的前 30 位藝人，查詢其曲風
+const topArtists = result.slice(0, 30);
+const genreMap = new Map<string, number>();
+
+for (let i = 0; i < topArtists.length; i += 3) {
+  const batch = topArtists.slice(i, i + 3);
+
+  const { data: response, error: genreError } =
+    await supabase.functions.invoke('spotify-connect', {
+      body: {
+        action: 'artist-images',
+        names: batch.map((artist) => artist.name),
+      },
+    });
+
+  if (genreError) {
+    console.error('取得曲風失敗：', genreError);
+    continue;
+  }
+
+  const returnedArtists = response?.artists ?? [];
+
+  returnedArtists.forEach(
+    (artist: {
+      name: string;
+      genres?: string[];
+    }) => {
+      const artistStat = batch.find(
+        (item) =>
+          item.name.toLowerCase() === artist.name.toLowerCase()
+      );
+
+      if (!artistStat) return;
+
+      (artist.genres ?? []).forEach((rawGenre) => {
+        const genre = rawGenre.trim();
+        if (!genre) return;
+
+        const key = genre.toLowerCase();
+
+        genreMap.set(
+          key,
+          (genreMap.get(key) ?? 0) + artistStat.seconds
+        );
+      });
+    }
+  );
+}
+
+// 曲風解鎖進度
+const genreResult = Array.from(genreMap.entries())
+  .map(([name, seconds]) => ({
+    name,
+    seconds,
+    unlocked: seconds >= UNLOCK_SECONDS,
+  }))
+  .sort((a, b) => b.seconds - a.seconds);
+
+setGenreUnlocks(genreResult);
+
       } catch (error) {
         console.error('載入藝人解鎖進度失敗：', error);
       } finally {
@@ -544,6 +617,56 @@ export default function LightingTestScreen() {
           )}
         </View>
 
+<View style={styles.genreSection}>
+  <Text style={styles.unlockTitle}>曲風解鎖</Text>
+
+  <Text style={styles.unlockSubtitle}>
+    累積不同曲風的聆聽時間，解鎖專屬裝飾
+  </Text>
+
+  {genreUnlocks.length === 0 ? (
+    <Text style={styles.hint}>
+      目前尚未取得曲風資料
+    </Text>
+  ) : (
+    genreUnlocks.map((genre) => {
+      const hours = Math.floor(genre.seconds / 3600);
+      const minutes = Math.floor(
+        (genre.seconds % 3600) / 60
+      );
+
+      const progress = Math.min(
+        (genre.seconds / UNLOCK_SECONDS) * 100,
+        100
+      );
+
+      return (
+        <View key={genre.name} style={styles.unlockItem}>
+          <View style={styles.unlockInfo}>
+            <Text style={styles.unlockName}>
+              {genre.name}
+            </Text>
+
+            <Text style={styles.unlockTime}>
+              {hours} 小時 {minutes} 分鐘 ·{' '}
+              {genre.unlocked ? '已解鎖' : '10 小時解鎖'}
+            </Text>
+          </View>
+
+          <View style={styles.progressBackground}>
+            <View
+              style={[
+                styles.progressBar,
+                { width: `${progress}%` },
+              ]}
+            />
+          </View>
+        </View>
+      );
+    })
+  )}
+</View>
+
         <Text
           style={[
             styles.hint,
@@ -665,5 +788,11 @@ const styles = StyleSheet.create({
     height: 7,
     backgroundColor: '#d6b36a',
     borderRadius: 10,
+  },
+  genreSection: {
+    marginTop: 24,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#444444',
   },
 });
