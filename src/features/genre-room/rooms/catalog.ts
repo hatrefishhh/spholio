@@ -22,7 +22,7 @@ export type RoomEntry = {
   definition: RoomDefinition | null;
 };
 
-export const ROOM_UNLOCK_SECONDS = 0;
+export const ROOM_UNLOCK_SECONDS = 15 * 60;
 
 export const ROOMS: RoomEntry[] = [
   {
