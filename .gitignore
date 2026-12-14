@@ -43,3 +43,14 @@ example
 /android
 .yarn/install-state.gz
 build
+
+# Local Blender sources and reference renders
+/assets/models/test/*.blend*
+/assets/models/test/lighting_test_room_*.png
+
+supabase/.temp/
+
+# Claude previews and Blender sources (kept local)
+Claude outputs/
+*.blend
+*.blend1

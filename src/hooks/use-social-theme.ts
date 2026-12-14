@@ -6,13 +6,9 @@ import {
   useMemo,
   useState
 } from "react";
-import {
-  Appearance
-} from "react-native";
 export function useSocialTheme() {
-  const [darkMode, setDarkMode]=useState(
-    Appearance.getColorScheme()==="dark"
-  );
+  // Dark (Neon Night) is the primary look; a saved choice still wins.
+  const [darkMode, setDarkMode]=useState(true);
   const [themeReady, setThemeReady]=
     useState(false);
   // ----------------------------------------

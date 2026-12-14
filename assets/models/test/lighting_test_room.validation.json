@@ -1,0 +1,31 @@
+{
+  "triangles": 3100,
+  "meshes": 18,
+  "glb_bytes": 180964,
+  "interior_meters": [
+    5,
+    5,
+    3
+  ],
+  "reimport_names_materials_scale_window_rays": "passed",
+  "names": [
+    "floor",
+    "lamp_base",
+    "lamp_diffuser",
+    "lamp_shade",
+    "lamp_stem",
+    "test_cube",
+    "test_sphere",
+    "wall_left",
+    "wall_window_above",
+    "wall_window_below",
+    "wall_window_left",
+    "wall_window_right",
+    "window_cross_horizontal",
+    "window_cross_vertical",
+    "window_frame_left",
+    "window_frame_right",
+    "window_frame_top",
+    "window_sill"
+  ]
+}

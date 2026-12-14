@@ -1,29 +1,32 @@
 import { NoteCard } from '@/components/social/NoteCard';
 import { ThemeButton } from '@/components/social/ThemeButton';
-import { useSocial } from '@/hooks/use-social';
+import type { useSocial } from '@/hooks/use-social';
 import { APP_NAME } from '@/theme/social-theme';
-import type { SocialProps } from '@/types/social';
+import type { SocialProps, Tab } from '@/types/social';
 import { Ionicons } from "@expo/vector-icons";
 import {
   FlatList,
   Text,
-  TouchableOpacity,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FeedHeader } from './FeedHeader';
 import { ProfileHeader } from './ProfileHeader';
 export function SocialScreen({
+  model: sharedModel,
+  tab,
   session,
   darkMode,
   toggleTheme,
   colors,
   styles,
-}: SocialProps) {
-  const model=useSocial(session);
-  const { tab, setTab, avatarPaths, likedNotes, likingId, refreshing, refreshNotes, visibleNotes }=model;
+}: SocialProps & { model: ReturnType<typeof useSocial>; tab: Tab }) {
+  const model = { ...sharedModel, visibleNotes: tab === "home" ? sharedModel.notes : sharedModel.notes.filter((note) => note.user_id === session.user.id) };
+  // Posts are only shown in the feed; the profile page no longer lists them.
+  const showPosts = tab === "home";
+  const { avatarPaths, likedNotes, likingId, refreshing, refreshNotes, visibleNotes }=model;
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* =====================================
           FULLY SCROLLABLE PAGE
           Header, composer, section title,
@@ -31,9 +34,10 @@ export function SocialScreen({
           ===================================== */}
       <FlatList
         key={tab}
+        contentInsetAdjustmentBehavior="automatic"
         style={styles.list}
         contentContainerStyle={styles.listContent}
-        data={visibleNotes}
+        data={showPosts ? visibleNotes : []}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -51,22 +55,20 @@ export function SocialScreen({
         // ==================================
         ListHeaderComponent={
           <View style={styles.headerContent}>
-            {/* TOP BAR */}
-            <View style={styles.headingRow}>
-              <View style={styles.headingText}>
-                <Text style={styles.title}>
-                  {tab==="home"
-                    ? APP_NAME
-                    :"My Profile"}
-                </Text>
+            {/* TOP BAR (Profile draws its own, with the settings menu) */}
+            {tab==="home" && (
+              <View style={styles.headingRow}>
+                <View style={styles.headingText}>
+                  <Text style={styles.title}>{APP_NAME}</Text>
+                </View>
+                <ThemeButton
+                  darkMode={darkMode}
+                  toggleTheme={toggleTheme}
+                  colors={colors}
+                  styles={styles}
+                />
               </View>
-              <ThemeButton
-                darkMode={darkMode}
-                toggleTheme={toggleTheme}
-                colors={colors}
-                styles={styles}
-              />
-            </View>
+            )}
             {tab==="home"? (
               <FeedHeader {...model} session={session} darkMode={darkMode} toggleTheme={toggleTheme} colors={colors} styles={styles} />
             ):(
@@ -74,16 +76,14 @@ export function SocialScreen({
             )}
             {/* SECTION HEADING:
                 ALSO SCROLLS WITH POSTS */}
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                {tab==="home"
-                  ? "The Feed"
-                  :"My Posts"}
-              </Text>
-              <Text style={styles.sectionCount}>
-                {visibleNotes.length} posts
-              </Text>
-            </View>
+            {showPosts && (
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>The Feed</Text>
+                <Text style={styles.sectionCount}>
+                  {visibleNotes.length} posts
+                </Text>
+              </View>
+            )}
           </View>
         }
         // ==================================
@@ -95,7 +95,7 @@ export function SocialScreen({
         // ==================================
         // EMPTY STATE
         // ==================================
-        ListEmptyComponent={
+        ListEmptyComponent={showPosts ? (
           <View style={styles.emptyContainer}>
             <Ionicons
               name="document-text-outline"
@@ -103,74 +103,11 @@ export function SocialScreen({
               color={colors.placeholder}
             />
             <Text style={styles.empty}>
-              {tab==="home"
-                ? "No posts yet. Start the conversation."
-                :"You haven't shared anything yet."}
+              No posts yet. Start the conversation.
             </Text>
           </View>
-        }
+        ) : undefined}
       />
-      {/* =====================================
-          FIXED BOTTOM NAVIGATION
-          This is OUTSIDE FlatList,
-          so it stays visible.
-          ===================================== */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={styles.tabButton}
-          onPress={() => setTab("home")}
-          accessibilityLabel="Home"
-        >
-          <Ionicons
-            name={
-              tab==="home"
-                ? "home"
-                :"home-outline"
-            }
-            size={24}
-            color={
-              tab==="home"
-                ? colors.accent
-                :colors.muted
-            }
-          />
-          <Text
-            style={[
-              styles.tabText,
-              tab==="home"&&styles.activeTabText,
-            ]}
-          >
-            Home
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.tabButton}
-          onPress={() => setTab("profile")}
-          accessibilityLabel="Profile"
-        >
-          <Ionicons
-            name={
-              tab==="profile"
-                ? "person"
-                :"person-outline"
-            }
-            size={24}
-            color={
-              tab==="profile"
-                ? colors.accent
-                :colors.muted
-            }
-          />
-          <Text
-            style={[
-              styles.tabText,
-              tab==="profile"&&styles.activeTabText,
-            ]}
-          >
-            Profile
-          </Text>
-        </TouchableOpacity>
-      </View>
     </SafeAreaView>
   );
 }

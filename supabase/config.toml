@@ -1,0 +1,5 @@
+project_id = "spholio"
+
+# Browser callback has no Supabase JWT. POST actions verify the JWT via getUser.
+[functions.spotify-connect]
+verify_jwt = false
