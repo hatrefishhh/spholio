@@ -1,8 +1,5 @@
-import {
-  ListeningDashboard,
-  SpotifyConnectArea,
-  useSpotifyProfile,
-} from '@/features/music-api/SpotifyConnection';
+import { ThemeButton } from '@/components/social/ThemeButton';
+import { ListeningDashboard, useSpotifyProfile } from '@/features/music-api/SpotifyConnection';
 import type { useSocial } from '@/hooks/use-social';
 import type { ThemeProps } from '@/types/social';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ProfileSettingsMenu } from './ProfileSettingsMenu';
 
 type Props = ThemeProps &
   ReturnType<typeof useSocial> & {
@@ -33,10 +31,21 @@ export function ProfileHeader({
   session,
   logout,
   darkMode,
+  toggleTheme,
   colors,
   styles,
 }: Props) {
   const spotify = useSpotifyProfile(session.user.id);
+
+  // Sign out and the Spotify connection live in the settings menu; the card
+  // only says what to do when Spotify still needs connecting.
+  const spotifyHint =
+    spotify.message ||
+    (spotify.status?.reconnect
+      ? 'Spotify authorization expired. Reconnect it in settings.'
+      : spotify.status && !spotify.status.connected
+        ? 'Connect Spotify in settings to see your listening.'
+        : '');
 
   // Tapping the avatar asks whether to change the photo.
   const openPhotoSheet = () => {
@@ -68,6 +77,22 @@ export function ProfileHeader({
 
   return (
     <>
+      {/* TOP BAR: title, settings menu, theme toggle */}
+      <View style={styles.headingRow}>
+        <View style={styles.headingText}>
+          <Text style={styles.title}>My Profile₊⊹</Text>
+        </View>
+        <View style={styles.headingActions}>
+          <ProfileSettingsMenu spotify={spotify} logout={logout} colors={colors} styles={styles} />
+          <ThemeButton
+            darkMode={darkMode}
+            toggleTheme={toggleTheme}
+            colors={colors}
+            styles={styles}
+          />
+        </View>
+      </View>
+
       {/* PROFILE CARD */}
       <View style={styles.profileCard}>
         <TouchableOpacity
@@ -94,20 +119,13 @@ export function ProfileHeader({
           )}
 
           <View style={styles.avatarBadge} pointerEvents="none">
-            <Ionicons name="camera" size={12} color={colors.buttonText} />
+            <Ionicons name="camera" size={15} color={colors.buttonText} />
           </View>
         </TouchableOpacity>
 
         <Text style={styles.profileName}>{username || 'Loading...'}</Text>
 
-        <TouchableOpacity style={styles.logoutButton} onPress={logout}>
-          <Ionicons name="log-out-outline" size={17} color={colors.danger} />
-          <Text style={styles.logoutText}>Sign out</Text>
-        </TouchableOpacity>
-
-        <View style={styles.profileDivider} />
-
-        <SpotifyConnectArea spotify={spotify} colors={colors} />
+        {!!spotifyHint && <Text style={styles.profileHint}>{spotifyHint}</Text>}
       </View>
 
       <ListeningDashboard spotify={spotify} colors={colors} />

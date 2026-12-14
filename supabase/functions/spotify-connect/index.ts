@@ -112,6 +112,141 @@ async function tokens(
   return value;
 }
 
+// =====================================
+// Spotify catalog (search + album lookup)
+// Uses the signed-in user's own Spotify token, so only users who
+// connected Spotify (the app's allowlisted users) can search.
+// =====================================
+
+const CATALOG_ACTIONS = ['search-tracks', 'search-albums', 'album'];
+
+// Catalog lookups (search, album details) use the app's own token from the
+// Client Credentials flow, so they work for everyone signed in to Spholio,
+// not only the Spotify users added to the app. Needs the SPOTIFY_CLIENT_SECRET
+// secret. The token is kept until a minute before it expires.
+let appToken: { value: string; expiresAt: number } | null = null;
+
+async function catalogToken(): Promise<string> {
+  if (appToken && appToken.expiresAt > Date.now() + 60000) {
+    return appToken.value;
+  }
+
+  const credentials = btoa(
+    `${env('SPOTIFY_CLIENT_ID')}:${env('SPOTIFY_CLIENT_SECRET')}`
+  );
+
+  const response = await fetchSpotify(
+    'https://accounts.spotify.com/api/token',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${credentials}`,
+      },
+      body: new URLSearchParams({ grant_type: 'client_credentials' }),
+    }
+  );
+
+  const value = await response.json();
+
+  if (
+    !response.ok ||
+    typeof value.access_token !== 'string' ||
+    !Number.isFinite(value.expires_in)
+  ) {
+    throw new Error('Cannot get Spotify app token');
+  }
+
+  appToken = {
+    value: value.access_token,
+    expiresAt: Date.now() + value.expires_in * 1000,
+  };
+
+  return appToken.value;
+}
+
+type SpotifyImage = { url: string; width?: number | null };
+
+// Images come largest first; prefer the ~300px one.
+const pickImage = (images?: SpotifyImage[]) =>
+  images?.[1]?.url ?? images?.[0]?.url ?? null;
+
+// deno-lint-ignore no-explicit-any
+const simplifyTrack = (track: any) => ({
+  id: String(track.id),
+  title: String(track.name ?? ''),
+  artist: (track.artists ?? [])
+    .map((artist: { name: string }) => artist.name)
+    .join(', '),
+  album: String(track.album?.name ?? ''),
+  coverUrl: pickImage(track.album?.images) ?? '',
+});
+
+// deno-lint-ignore no-explicit-any
+const simplifyAlbum = (album: any) => ({
+  id: String(album.id),
+  title: String(album.name ?? ''),
+  artistNames: (album.artists ?? []).map(
+    (artist: { name: string }) => artist.name
+  ),
+  artworkUrl: pickImage(album.images),
+  releaseDate: String(album.release_date ?? ''),
+  totalTracks: Number(album.total_tracks) || 0,
+});
+
+async function catalog(
+  action: string,
+  body: Record<string, unknown>,
+  accessToken: string
+) {
+  const headers = { Authorization: `Bearer ${accessToken}` };
+
+  if (action === 'album') {
+    const id = String(body.id ?? '');
+
+    if (!/^[A-Za-z0-9]{22}$/.test(id)) {
+      return json({ error: 'Invalid album id' }, 400);
+    }
+
+    const response = await fetchSpotify(
+      `https://api.spotify.com/v1/albums/${id}`,
+      { headers }
+    );
+
+    if (!response.ok) {
+      return json({ error: 'Cannot get album' }, response.status);
+    }
+
+    return json({ album: simplifyAlbum(await response.json()) });
+  }
+
+  const query = String(body.query ?? '').trim().slice(0, 100);
+
+  if (!query) return json({ items: [] });
+
+  const type = action === 'search-tracks' ? 'track' : 'album';
+  const target = new URL('https://api.spotify.com/v1/search');
+  target.searchParams.set('q', query);
+  target.searchParams.set('type', type);
+  // Development Mode allows at most 10 results.
+  target.searchParams.set('limit', '10');
+
+  const response = await fetchSpotify(target.href, { headers });
+
+  if (!response.ok) {
+    return json({ error: 'Spotify search failed' }, response.status);
+  }
+
+  const data = await response.json();
+
+  return json({
+    items:
+      type === 'track'
+        ? (data.tracks?.items ?? []).map(simplifyTrack)
+        : (data.albums?.items ?? []).map(simplifyAlbum),
+  });
+}
+
 // Main Edge Function
 Deno.serve(async (request) => {
   const url = new URL(request.url);
@@ -287,7 +422,8 @@ Deno.serve(async (request) => {
 
     const uid = auth.user.id;
 
-    const { action } = await request.json();
+    const body = await request.json();
+    const { action } = body;
 
     // =====================================
     // Start Spotify authorization
@@ -351,12 +487,24 @@ Deno.serve(async (request) => {
         'status',
         'top-artists',
         'recently-played',
+        'artist-images',
+        ...CATALOG_ACTIONS,
       ].includes(action)
     ) {
       return json(
         { error: 'Unknown action' },
         400
       );
+    }
+
+    // =====================================
+    // Search Spotify / look up an album
+    // (app token: no Spotify connection needed)
+    // =====================================
+
+    if (CATALOG_ACTIONS.includes(action)) {
+      stage = `spotify-${action}`;
+      return await catalog(action, body, await catalogToken());
     }
 
     // =====================================
@@ -528,6 +676,86 @@ Deno.serve(async (request) => {
       return json({
         connected: true,
         displayName: connection.display_name,
+      });
+    }
+
+    // =====================================
+    // Search artist images
+    // =====================================
+
+    if (action === 'artist-images') {
+      stage = 'spotify-artist-images';
+      const { names } = body;
+
+      if (
+        !Array.isArray(names) ||
+        names.length > 3 ||
+        !names.every(
+          (name: unknown) =>
+            typeof name === 'string' &&
+            name.trim().length > 0 &&
+            name.length <= 200
+        )
+      ) {
+        return json(
+          { error: 'Invalid artist names' },
+          400
+        );
+      }
+
+      const results = [];
+
+      for (const rawName of names) {
+        const name = rawName.trim();
+
+        const params = new URLSearchParams({
+          q: `artist:"${name}"`,
+          type: 'artist',
+          limit: '5',
+        });
+
+        const response = await fetchSpotify(
+          `https://api.spotify.com/v1/search?${params.toString()}`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error('Cannot search Spotify artist');
+        }
+
+        const data = await response.json();
+
+        const normalizedName = name.toLowerCase();
+
+        const matchedArtist = (data.artists?.items || []).find(
+          (artist: { name: string }) =>
+            artist.name.trim().toLowerCase() === normalizedName
+        );
+        console.log('藝人名稱：', name);
+        console.log('Spotify 回傳曲風：', matchedArtist?.genres);
+        if (matchedArtist) {
+          results.push({
+            id: matchedArtist.id,
+            name,
+            images: matchedArtist.images || [],
+            genres: matchedArtist.genres || [],
+          });
+        } else {
+          results.push({
+            id: name,
+            name,
+            images: [],
+            genres: [],
+          });
+        }
+      }
+
+      return json({
+        artists: results,
       });
     }
 

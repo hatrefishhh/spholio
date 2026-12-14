@@ -34,6 +34,7 @@ export function SocialScreen({
           ===================================== */}
       <FlatList
         key={tab}
+        contentInsetAdjustmentBehavior="automatic"
         style={styles.list}
         contentContainerStyle={styles.listContent}
         data={showPosts ? visibleNotes : []}
@@ -54,22 +55,20 @@ export function SocialScreen({
         // ==================================
         ListHeaderComponent={
           <View style={styles.headerContent}>
-            {/* TOP BAR */}
-            <View style={styles.headingRow}>
-              <View style={styles.headingText}>
-                <Text style={styles.title}>
-                  {tab==="home"
-                    ? APP_NAME
-                    :"My Profile"}
-                </Text>
+            {/* TOP BAR (Profile draws its own, with the settings menu) */}
+            {tab==="home" && (
+              <View style={styles.headingRow}>
+                <View style={styles.headingText}>
+                  <Text style={styles.title}>{APP_NAME}</Text>
+                </View>
+                <ThemeButton
+                  darkMode={darkMode}
+                  toggleTheme={toggleTheme}
+                  colors={colors}
+                  styles={styles}
+                />
               </View>
-              <ThemeButton
-                darkMode={darkMode}
-                toggleTheme={toggleTheme}
-                colors={colors}
-                styles={styles}
-              />
-            </View>
+            )}
             {tab==="home"? (
               <FeedHeader {...model} session={session} darkMode={darkMode} toggleTheme={toggleTheme} colors={colors} styles={styles} />
             ):(

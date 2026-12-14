@@ -18,7 +18,6 @@ import { ThemeButton } from '@/components/social/ThemeButton';
 import { MonthlyRewind } from '@/features/daily-spholio/components/MonthlyRewind';
 import { SongCalendar } from '@/features/daily-spholio/components/SongCalendar';
 import {
-    formatTaipeiDate,
     getAllDailySongs,
     getTaipeiDateKey,
     saveDailySongs,
@@ -28,6 +27,7 @@ import {
     type DailySong,
 } from '@/features/daily-spholio/types';
 import { mockSongs } from '@/features/music-api/mock-data';
+import { useSpotifySearch } from '@/features/music-api/spotify-catalog';
 import { useAppContext } from '@/providers/AppProvider';
 import { glowShadow, TYPE, type Palette } from '@/theme/social-theme';
 
@@ -46,7 +46,6 @@ export default function DailySpholioScreen() {
 
   // 使用台灣時區作為每日歌曲的日期依據
   const [todayDateKey] = useState(() => getTaipeiDateKey());
-  const [todayDateLabel] = useState(() => formatTaipeiDate());
 
   // The calendar's month arrows also switch the Monthly Rewind.
   const [month, setMonth] = useState(() => {
@@ -102,8 +101,11 @@ export default function DailySpholioScreen() {
       });
   }, [todayDateKey, selectedSongs, isLoaded]);
 
-  // 搜尋歌曲
-  const filteredSongs = useMemo(() => {
+  // Search Spotify; fall back to the sample songs when Spotify can't be used.
+  const spotifySearch = useSpotifySearch<DailySong>('track', searchText);
+  const usingSamples = !!spotifySearch.fallbackReason;
+
+  const sampleSongs = useMemo(() => {
     const keyword = searchText.trim().toLowerCase();
 
     if (!keyword) return mockSongs;
@@ -116,6 +118,8 @@ export default function DailySpholioScreen() {
       );
     });
   }, [searchText]);
+
+  const filteredSongs = usingSamples ? sampleSongs : spotifySearch.results;
 
   // 新增歌曲
   const addSong = (song: DailySong) => {
@@ -190,6 +194,7 @@ export default function DailySpholioScreen() {
     selectedSongs.some((song) => song.id === songId);
 
   const searching = searchText.trim().length > 0;
+  const queryTooShort = searching && !spotifySearch.searching;
   const replacingTitle =
     selectedSongs.find((song) => song.id === replacingSongId)?.title ??
     'the selected song';
@@ -197,6 +202,7 @@ export default function DailySpholioScreen() {
   return (
     <SafeAreaView style={ui.container} edges={['top', 'left', 'right']}>
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={ui.content}
@@ -204,16 +210,13 @@ export default function DailySpholioScreen() {
         {/* Header */}
         <View style={ui.headingRow}>
           <View style={ui.headingText}>
-            <Text style={ui.title}>DailySpholio</Text>
-            <Text style={ui.tagline}>YOUR DAILY MUSIC JOURNAL</Text>
+            <Text style={ui.title}>DailySpholio⋆˙⟡</Text>
           </View>
           <ThemeButton {...theme} />
         </View>
 
         {/* Search introduction */}
-        <Text style={ui.dateLabel}>{todayDateLabel}</Text>
         <Text style={ui.question}>What are you listening to today?</Text>
-        <Text style={ui.hint}>Choose up to three songs that describe your day.</Text>
 
         {/* Search input */}
         <View style={ui.search}>
@@ -254,10 +257,25 @@ export default function DailySpholioScreen() {
           <View style={ui.section}>
             <View style={ui.sectionHeader}>
               <Text style={ui.sectionTitle}>Search Results</Text>
-              <Text style={ui.sectionCount}>{filteredSongs.length} songs</Text>
+              {!spotifySearch.loading && !queryTooShort && (
+                <Text style={ui.sectionCount}>
+                  {usingSamples ? 'Sample songs' : 'From Spotify'}
+                </Text>
+              )}
             </View>
 
-            {filteredSongs.length === 0 ? (
+            {usingSamples && (
+              <Text style={ui.searchNotice}>{spotifySearch.fallbackReason} Showing sample songs for now.</Text>
+            )}
+
+            {queryTooShort ? (
+              <Text style={ui.searchNotice}>Type at least 2 letters to search.</Text>
+            ) : spotifySearch.loading ? (
+              <View style={ui.loading}>
+                <ActivityIndicator color={colors.accent} />
+                <Text style={ui.loadingText}>Searching Spotify...</Text>
+              </View>
+            ) : filteredSongs.length === 0 ? (
               <View style={ui.noResults}>
                 <Text style={ui.noResultsTitle}>No songs found.</Text>
                 <Text style={ui.noResultsHint}>Try another song or artist.</Text>
@@ -268,7 +286,11 @@ export default function DailySpholioScreen() {
 
                 return (
                   <View key={song.id} style={ui.resultRow}>
-                    <Image source={{ uri: song.coverUrl }} style={ui.resultCover} />
+                    {song.coverUrl ? (
+                      <Image source={{ uri: song.coverUrl }} style={ui.resultCover} />
+                    ) : (
+                      <View style={ui.resultCover} />
+                    )}
 
                     <View style={ui.songInfo}>
                       <Text numberOfLines={1} style={ui.songTitle}>{song.title}</Text>
@@ -306,20 +328,10 @@ export default function DailySpholioScreen() {
         {/* Today's selected songs */}
         <View style={ui.section}>
           <View style={ui.sectionHeader}>
-            <Text style={ui.sectionTitle}>{"Today's Songs"}</Text>
+            <Text style={ui.sectionTitle}>{"Today's Songs⋆.𐙚 ̊"}</Text>
             <Text style={ui.sectionCount}>
               {selectedSongs.length} / {MAX_DAILY_SONGS}
             </Text>
-          </View>
-
-          {/* Selection progress */}
-          <View style={ui.progressTrack}>
-            <View
-              style={[
-                ui.progressFill,
-                { width: `${(selectedSongs.length / MAX_DAILY_SONGS) * 100}%` },
-              ]}
-            />
           </View>
 
           {!isLoaded ? (
@@ -335,12 +347,11 @@ export default function DailySpholioScreen() {
             </View>
           ) : (
             <View style={ui.todayList}>
-              {selectedSongs.map((song, index) => (
+              {selectedSongs.map((song) => (
                 <View key={song.id} style={ui.todayCard}>
                   <Image source={{ uri: song.coverUrl }} style={ui.todayCover} />
 
                   <View style={ui.songInfo}>
-                    <Text style={ui.songLabel}>SONG {index + 1}</Text>
                     <Text numberOfLines={1} style={ui.songTitle}>{song.title}</Text>
                     <Text numberOfLines={1} style={ui.songArtist}>{song.artist}</Text>
                   </View>
@@ -398,38 +409,17 @@ function createStyles(c: Palette) {
     },
     headingText: {
       flex: 1,
-      gap: 6,
     },
     title: {
       ...TYPE.title,
       color: c.text,
     },
-    tagline: {
-      fontSize: 11,
-      lineHeight: 14,
-      letterSpacing: 2,
-      fontWeight: '600',
-      color: c.caption,
-    },
-    dateLabel: {
-      fontSize: 12,
-      lineHeight: 16,
-      color: c.caption,
-      marginTop: 22,
-      marginBottom: 12,
-    },
     question: {
-      fontSize: 22,
-      lineHeight: 30,
-      fontWeight: '700',
+      fontSize: 14,
+      lineHeight: 22,
+      fontWeight: '400',
       color: c.text,
       marginBottom: 8,
-    },
-    hint: {
-      fontSize: 13,
-      lineHeight: 21,
-      color: c.caption,
-      marginBottom: 20,
     },
     search: {
       flexDirection: 'row',
@@ -438,8 +428,6 @@ function createStyles(c: Palette) {
       height: 50,
       paddingHorizontal: 15,
       borderRadius: 14,
-      borderWidth: 1,
-      borderColor: c.border,
       backgroundColor: c.card,
     },
     searchInput: {
@@ -473,7 +461,7 @@ function createStyles(c: Palette) {
       flexDirection: 'row',
       alignItems: 'baseline',
       justifyContent: 'space-between',
-      marginBottom: 12,
+      marginBottom: 16,
     },
     sectionTitle: {
       ...TYPE.section,
@@ -482,6 +470,12 @@ function createStyles(c: Palette) {
     sectionCount: {
       fontSize: 12,
       color: c.caption,
+    },
+    searchNotice: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.caption,
+      marginBottom: 8,
     },
     noResults: {
       alignItems: 'center',
@@ -501,8 +495,6 @@ function createStyles(c: Palette) {
       alignItems: 'center',
       gap: 13,
       paddingVertical: 11,
-      borderBottomWidth: 1,
-      borderBottomColor: c.elevated,
     },
     resultCover: {
       width: 54,
@@ -514,13 +506,6 @@ function createStyles(c: Palette) {
       flex: 1,
       minWidth: 0,
       gap: 3,
-    },
-    songLabel: {
-      fontSize: 10,
-      lineHeight: 14,
-      letterSpacing: 1,
-      fontWeight: '600',
-      color: c.accent,
     },
     songTitle: {
       fontSize: 14,
@@ -551,8 +536,6 @@ function createStyles(c: Palette) {
     },
     addButtonSelected: {
       backgroundColor: c.elevated,
-      borderWidth: 1,
-      borderColor: c.border,
     },
     addButtonWide: {
       paddingHorizontal: 12,
@@ -561,18 +544,6 @@ function createStyles(c: Palette) {
       color: c.buttonText,
       fontSize: 12,
       fontWeight: '700',
-    },
-    progressTrack: {
-      height: 4,
-      borderRadius: 4,
-      backgroundColor: c.elevated,
-      marginBottom: 16,
-      overflow: 'hidden',
-    },
-    progressFill: {
-      height: 4,
-      borderRadius: 4,
-      backgroundColor: c.accent,
     },
     loading: {
       paddingVertical: 30,
@@ -586,10 +557,8 @@ function createStyles(c: Palette) {
     emptyToday: {
       alignItems: 'center',
       paddingVertical: 30,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.border,
       borderRadius: 14,
+      backgroundColor: c.card,
       gap: 6,
     },
     emptyTitle: {
@@ -610,8 +579,6 @@ function createStyles(c: Palette) {
       gap: 13,
       padding: 11,
       borderRadius: 14,
-      borderWidth: 1,
-      borderColor: c.border,
       backgroundColor: c.card,
     },
     todayCover: {

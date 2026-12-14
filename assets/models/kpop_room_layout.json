@@ -1,0 +1,24 @@
+{
+  "roomId": "kpop_room",
+  "version": 1,
+  "units": "meters",
+  "coordinates": "three.js / glTF: +Y up, floor surface at y = 0, room centre at x = 0, z = 0; the left wall is at x = -2.1, the back wall at z = -1.88",
+  "placement": "Estimated from the design image kpop_Room.png; the teammate's files had every piece at the origin.",
+  "environment": {"assetId": "kpop_room_base", "assetVersion": 1, "file": "environment/kpop_room_base.glb", "position": [0, 0, 0]},
+  "items": [
+    {"instanceId": "kpop_album_cabinet-1", "assetId": "kpop_album_cabinet", "assetVersion": 1, "file": "furniture/kpop_album_cabinet.glb", "position": [-0.65, 0, -1.6329], "rotationY": 0, "scale": 1, "placement": "estimated from the design image"},
+    {"instanceId": "kpop_record_cabinet-1", "assetId": "kpop_record_cabinet", "assetVersion": 1, "file": "furniture/kpop_record_cabinet.glb", "position": [0.65, 0, -1.646], "rotationY": 0, "scale": 1, "placement": "estimated from the design image"},
+    {"instanceId": "kpop_record_player-1", "assetId": "kpop_record_player", "assetVersion": 1, "file": "furniture/kpop_record_player.glb", "position": [0.42, 0.83, -1.6416], "rotationY": 0, "scale": 1, "placement": "on top of the record cabinet"},
+    {"instanceId": "kpop_twice_frame-1", "assetId": "kpop_twice_frame", "assetVersion": 1, "file": "furniture/kpop_twice_frame.glb", "position": [0.45, 1.45, -1.845], "rotationY": 0, "scale": 1, "placement": "wall mounted above the record cabinet"},
+    {"instanceId": "kpop_bts_frame-1", "assetId": "kpop_bts_frame", "assetVersion": 1, "file": "furniture/kpop_bts_frame.glb", "position": [0.89, 1.45, -1.845], "rotationY": 0, "scale": 1, "placement": "wall mounted above the record cabinet"},
+    {"instanceId": "kpop_desk-1", "assetId": "kpop_desk", "assetVersion": 1, "file": "furniture/kpop_desk.glb", "position": [-1.7689, 0.02, -1.0734], "rotationY": 1.5708, "scale": 1, "placement": "against the left wall"},
+    {"instanceId": "kpop_chair-1", "assetId": "kpop_chair", "assetVersion": 1, "file": "furniture/kpop_chair.glb", "position": [-1.05, -0.0005, -1.0023], "rotationY": -1.5708, "scale": 1, "placement": "facing the desk"},
+    {"instanceId": "kpop_bts_poster-1", "assetId": "kpop_bts_poster", "assetVersion": 1, "file": "furniture/kpop_bts_poster.glb", "position": [-2.065, 1.55, -1.3], "rotationY": 1.5708, "scale": 1, "placement": "wall mounted above the desk"},
+    {"instanceId": "kpop_twice_poster-1", "assetId": "kpop_twice_poster", "assetVersion": 1, "file": "furniture/kpop_twice_poster.glb", "position": [-2.065, 1.55, -0.42], "rotationY": 1.5708, "scale": 1, "placement": "wall mounted above the desk"},
+    {"instanceId": "kpop_bed-1", "assetId": "kpop_bed", "assetVersion": 1, "file": "furniture/kpop_bed.glb", "position": [-1.05, 0.02, 0.8325], "rotationY": 1.5708, "scale": 1, "placement": "headboard against the left wall, nightstand toward the front"},
+    {"instanceId": "kpop_rug-1", "assetId": "kpop_rug", "assetVersion": 1, "file": "furniture/kpop_rug.glb", "position": [1.05, 0, -0.3], "rotationY": 0, "scale": 1, "placement": "estimated from the design image"},
+    {"instanceId": "kpop_pouf-1", "assetId": "kpop_pouf", "assetVersion": 1, "file": "furniture/kpop_pouf.glb", "position": [0.95, -0.0029, 1.0], "rotationY": 0, "scale": 1, "placement": "estimated from the design image"},
+    {"instanceId": "kpop_lamp_table-1", "assetId": "kpop_lamp_table", "assetVersion": 1, "file": "furniture/kpop_lamp_table.glb", "position": [0.3, 0.022, 1.55], "rotationY": 0, "scale": 1, "placement": "estimated from the design image"},
+    {"instanceId": "kpop_book_table-1", "assetId": "kpop_book_table", "assetVersion": 1, "file": "furniture/kpop_book_table.glb", "position": [1.7, 0.022, 1.3], "rotationY": 0, "scale": 1, "placement": "estimated from the design image"}
+  ]
+}

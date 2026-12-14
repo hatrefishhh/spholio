@@ -1,0 +1,562 @@
+{
+  "roomId": "rock_room",
+  "version": 2,
+  "units": "meters",
+  "coordinates": "three.js / glTF: +Y up, floor surface at y = 0, room centre at x = 0, z = 0; the left wall is at x = -1.83, the back wall at z = -1.83",
+  "source": "positions from the teammate's assembled scene total/Rock_Room_test1.blend (design1_band); each GLB has its origin at its bottom centre",
+  "environment": {
+    "assetId": "rock_room_base",
+    "assetVersion": 1,
+    "file": "environment/rock_room_base.glb",
+    "position": [
+      0,
+      0,
+      0
+    ]
+  },
+  "items": [
+    {
+      "instanceId": "boombox-1",
+      "assetId": "boombox",
+      "assetVersion": 2,
+      "file": "furniture/boombox.glb",
+      "position": [
+        -1.4972,
+        0.0028,
+        0.6535
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "keyboard_desk-1",
+      "assetId": "keyboard_desk",
+      "assetVersion": 2,
+      "file": "furniture/keyboard_desk.glb",
+      "position": [
+        -1.5035,
+        0.0001,
+        -0.0
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "keyboard-1",
+      "assetId": "keyboard",
+      "assetVersion": 2,
+      "file": "furniture/keyboard.glb",
+      "position": [
+        -1.4446,
+        0.0,
+        -0.9623
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend), lowered 0.076 m onto the floor"
+    },
+    {
+      "instanceId": "keyboard_chair-1",
+      "assetId": "keyboard_chair",
+      "assetVersion": 2,
+      "file": "furniture/keyboard_chair.glb",
+      "position": [
+        -0.7556,
+        -0.0327,
+        -0.9694
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "rgb_pc-1",
+      "assetId": "rgb_pc",
+      "assetVersion": 2,
+      "file": "furniture/rgb_pc.glb",
+      "position": [
+        0.2406,
+        -0.0305,
+        -1.6235
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend), moved 0.05 m off the back wall"
+    },
+    {
+      "instanceId": "computer_monitor-1",
+      "assetId": "computer_monitor",
+      "assetVersion": 2,
+      "file": "furniture/computer_monitor.glb",
+      "position": [
+        1.1592,
+        0.2888,
+        -1.6146
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "monitor_stand-1",
+      "assetId": "monitor_stand",
+      "assetVersion": 2,
+      "file": "furniture/monitor_stand.glb",
+      "position": [
+        1.1479,
+        -0.0198,
+        -1.6522
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend), moved 0.05 m off the back wall"
+    },
+    {
+      "instanceId": "v_guitar-1",
+      "assetId": "v_guitar",
+      "assetVersion": 2,
+      "file": "furniture/v_guitar.glb",
+      "position": [
+        -0.3916,
+        1.072,
+        -1.7011
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "rug-1",
+      "assetId": "rug",
+      "assetVersion": 2,
+      "file": "furniture/rug.glb",
+      "position": [
+        0.2702,
+        0.0,
+        -0.0
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "lounge_chair-1",
+      "assetId": "lounge_chair",
+      "assetVersion": 2,
+      "file": "furniture/lounge_chair.glb",
+      "position": [
+        -1.0797,
+        0.0,
+        1.4952
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "lamp-1",
+      "assetId": "lamp",
+      "assetVersion": 2,
+      "file": "furniture/lamp.glb",
+      "position": [
+        1.7591,
+        0.0,
+        -1.6656
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "piano_table_trio-1",
+      "assetId": "piano_table_trio",
+      "assetVersion": 2,
+      "file": "furniture/piano_table_trio.glb",
+      "position": [
+        -1.5749,
+        0.8289,
+        -0.0339
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "glass_pendant-1",
+      "assetId": "glass_pendant",
+      "assetVersion": 2,
+      "file": "furniture/glass_pendant.glb",
+      "position": [
+        -1.5002,
+        2.0748,
+        1.6906
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "paper_lantern-1",
+      "assetId": "paper_lantern",
+      "assetVersion": 2,
+      "file": "furniture/paper_lantern.glb",
+      "position": [
+        -1.1481,
+        2.0463,
+        -1.2253
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "track_light-1",
+      "assetId": "track_light",
+      "assetVersion": 2,
+      "file": "furniture/track_light.glb",
+      "position": [
+        -0.0189,
+        2.3865,
+        -1.7869
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "pc_speaker-1",
+      "assetId": "pc_speaker",
+      "assetVersion": 2,
+      "file": "furniture/pc_speaker.glb",
+      "position": [
+        0.1501,
+        0.6004,
+        -1.6493
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "ipad-1",
+      "assetId": "ipad",
+      "assetVersion": 2,
+      "file": "furniture/ipad.glb",
+      "position": [
+        0.4341,
+        0.6112,
+        -1.5917
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "headphone-1",
+      "assetId": "headphone",
+      "assetVersion": 2,
+      "file": "furniture/headphone.glb",
+      "position": [
+        0.6536,
+        0.9967,
+        -1.6892
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "rock_wall_decor-1",
+      "assetId": "rock_wall_decor",
+      "assetVersion": 2,
+      "file": "furniture/rock_wall_decor.glb",
+      "position": [
+        1.186,
+        1.6229,
+        -1.762
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "beanbag-1",
+      "assetId": "beanbag",
+      "assetVersion": 2,
+      "file": "furniture/beanbag.glb",
+      "position": [
+        1.2618,
+        -0.0244,
+        -0.6832
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "corner_trio-1",
+      "assetId": "corner_trio",
+      "assetVersion": 2,
+      "file": "furniture/corner_trio.glb",
+      "position": [
+        1.5005,
+        -0.001,
+        1.4884
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "album_frame-1",
+      "assetId": "album_frame",
+      "assetVersion": 2,
+      "file": "furniture/album_frame.glb",
+      "position": [
+        1.1547,
+        0.8951,
+        -1.8436
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "poster_1-1",
+      "assetId": "poster_1",
+      "assetVersion": 2,
+      "file": "furniture/poster_1.glb",
+      "position": [
+        -1.1257,
+        1.4529,
+        -1.7203
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "poster_2-1",
+      "assetId": "poster_2",
+      "assetVersion": 2,
+      "file": "furniture/poster_2.glb",
+      "position": [
+        -1.749,
+        1.4435,
+        -1.2552
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "poster_3-1",
+      "assetId": "poster_3",
+      "assetVersion": 2,
+      "file": "furniture/poster_3.glb",
+      "position": [
+        -1.749,
+        1.4435,
+        -0.4388
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "towel_1-1",
+      "assetId": "towel_1",
+      "assetVersion": 2,
+      "file": "furniture/towel_1.glb",
+      "position": [
+        -1.6601,
+        1.2225,
+        0.9856
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "towel_2-1",
+      "assetId": "towel_2",
+      "assetVersion": 2,
+      "file": "furniture/towel_2.glb",
+      "position": [
+        -1.653,
+        1.6501,
+        0.9861
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    },
+    {
+      "instanceId": "towel_3-1",
+      "assetId": "towel_3",
+      "assetVersion": 2,
+      "file": "furniture/towel_3.glb",
+      "position": [
+        -1.653,
+        2.075,
+        0.9861
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "teammate (Rock_Room_test1.blend)"
+    }
+  ],
+  "lights": [
+    {
+      "type": "point",
+      "name": "Warm lamp light",
+      "position": [
+        1.7593,
+        0.5497,
+        -1.6656
+      ],
+      "direction": null,
+      "color": [
+        1.0,
+        0.68,
+        0.28
+      ],
+      "blenderWatts": 8.0,
+      "spotSize": null,
+      "spotBlend": null,
+      "fixture": "Lamp_Root"
+    },
+    {
+      "type": "point",
+      "name": "Lantern soft light",
+      "position": [
+        -1.1481,
+        2.0402,
+        -1.2253
+      ],
+      "direction": null,
+      "color": [
+        1.0,
+        0.75,
+        0.43
+      ],
+      "blenderWatts": 23.0,
+      "spotSize": null,
+      "spotBlend": null,
+      "fixture": "Paper_Lantern_Root"
+    },
+    {
+      "type": "spot",
+      "name": "1 warm spotlight",
+      "position": [
+        -0.5089,
+        2.3872,
+        -1.7684
+      ],
+      "direction": [
+        -0.0,
+        -0.9811,
+        0.1936
+      ],
+      "color": [
+        1.0,
+        0.86,
+        0.67
+      ],
+      "blenderWatts": 38.0,
+      "spotSize": 0.8552113175392151,
+      "spotBlend": 0.550000011920929,
+      "fixture": "Track_Light_Root"
+    },
+    {
+      "type": "spot",
+      "name": "2 warm spotlight",
+      "position": [
+        -0.1839,
+        2.3872,
+        -1.7684
+      ],
+      "direction": [
+        -0.0,
+        -0.9811,
+        0.1936
+      ],
+      "color": [
+        1.0,
+        0.86,
+        0.67
+      ],
+      "blenderWatts": 38.0,
+      "spotSize": 0.8552113175392151,
+      "spotBlend": 0.550000011920929,
+      "fixture": "Track_Light_Root"
+    },
+    {
+      "type": "spot",
+      "name": "3 warm spotlight",
+      "position": [
+        0.1461,
+        2.3872,
+        -1.7684
+      ],
+      "direction": [
+        -0.0,
+        -0.9811,
+        0.1936
+      ],
+      "color": [
+        1.0,
+        0.86,
+        0.67
+      ],
+      "blenderWatts": 38.0,
+      "spotSize": 0.8552113175392151,
+      "spotBlend": 0.550000011920929,
+      "fixture": "Track_Light_Root"
+    },
+    {
+      "type": "spot",
+      "name": "4 warm spotlight",
+      "position": [
+        0.4711,
+        2.3872,
+        -1.7684
+      ],
+      "direction": [
+        -0.0,
+        -0.9811,
+        0.1936
+      ],
+      "color": [
+        1.0,
+        0.86,
+        0.67
+      ],
+      "blenderWatts": 38.0,
+      "spotSize": 0.8552113175392151,
+      "spotBlend": 0.550000011920929,
+      "fixture": "Track_Light_Root"
+    },
+    {
+      "type": "point",
+      "name": "Warm pendant light",
+      "position": [
+        -1.5002,
+        2.2048,
+        1.6906
+      ],
+      "direction": null,
+      "color": [
+        1.0,
+        0.78,
+        0.48
+      ],
+      "blenderWatts": 18.0,
+      "spotSize": null,
+      "spotBlend": null,
+      "fixture": "Glass_Pendant_Root"
+    }
+  ]
+}

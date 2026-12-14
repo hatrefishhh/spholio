@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    ActivityIndicator,
     Alert,
     Image,
+    Modal,
     Platform,
     Pressable,
     StyleSheet,
     Text,
     View,
-    useWindowDimensions,
 } from 'react-native';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
 
@@ -26,12 +27,22 @@ type MonthlyRewindProps = {
 const COLUMNS = 4;
 const MAX_COVERS = 8;
 const COVER_GAP = 6;
+// The shared image has a fixed size.
+const CARD_WIDTH = 360;
+// Share anyway if some covers have not loaded by then.
+const COVER_WAIT_MS = 4000;
+// Let the preview close before the share sheet opens.
+const SHARE_DELAY_MS = 350;
+const CARD_PADDING = 18;
 const MONO = Platform.select({ ios: 'Courier New', default: 'monospace' });
 
+// On screen this is only the "Export & Share" button. It opens a preview of the
+// Monthly Rewind image (month + up to 8 covers); "Share" captures that preview.
+// The card has to be on screen to be captured: iOS does not draw views that are
+// off-screen, which made the shared image blank.
 export function MonthlyRewind({ songsByDate, month: currentMonth }: MonthlyRewindProps) {
   const { colors } = useAppContext();
   const ui = useMemo(() => createStyles(colors), [colors]);
-  const { width: screenWidth } = useWindowDimensions();
   const rewindRef = useRef<ViewShotRef | null>(null);
 
   const year = currentMonth.getUTCFullYear();
@@ -55,18 +66,39 @@ export function MonthlyRewind({ songsByDate, month: currentMonth }: MonthlyRewin
 
   const hasSongs = songs.length > 0;
 
-  // Screen gutter 22 on each side, card padding 18 and a 1px border.
-  const innerWidth = Math.max(220, screenWidth - 44) - 36 - 2;
+  const innerWidth = CARD_WIDTH - CARD_PADDING * 2;
   const coverSize = Math.floor((innerWidth - COVER_GAP * (COLUMNS - 1)) / COLUMNS);
+  const covers = songs.slice(0, MAX_COVERS);
+  const coversWithImage = covers.filter((song) => !!song.coverUrl).length;
 
-  const handleExport = async () => {
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [settledCovers, setSettledCovers] = useState(0);
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const ready = settledCovers >= coversWithImage || waitedEnough;
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const timer = setTimeout(() => setWaitedEnough(true), COVER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [previewOpen]);
+
+  const openPreview = () => {
+    if (!hasSongs) {
+      Alert.alert('Nothing to share yet', `Add songs in ${monthLabel} to build your Monthly Rewind.`);
+      return;
+    }
+    setSettledCovers(0);
+    setWaitedEnough(false);
+    setPreviewOpen(true);
+  };
+
+  const handleShare = async () => {
+    if (sharing) return;
+    setSharing(true);
+
     try {
-      if (!rewindRef.current) {
-        Alert.alert('Export failed', 'Rewind card is not ready.');
-        return;
-      }
-
-      const uri = await rewindRef.current.capture();
+      const uri = await rewindRef.current?.capture?.();
 
       if (!uri) {
         Alert.alert('Export failed', 'Unable to create the image.');
@@ -80,6 +112,8 @@ export function MonthlyRewind({ songsByDate, month: currentMonth }: MonthlyRewin
         return;
       }
 
+      setPreviewOpen(false);
+      await new Promise((resolve) => setTimeout(resolve, SHARE_DELAY_MS));
       await Sharing.shareAsync(uri, {
         mimeType: 'image/png',
         dialogTitle: 'Share your Monthly Rewind',
@@ -88,73 +122,133 @@ export function MonthlyRewind({ songsByDate, month: currentMonth }: MonthlyRewin
     } catch (error) {
       console.error('Monthly Rewind export failed:', error);
       Alert.alert('Export failed', 'Something went wrong while creating your Monthly Rewind.');
+    } finally {
+      setSharing(false);
     }
   };
 
   return (
-    <View style={[ui.card, { shadowColor: colors.accent }]}>
-      <ViewShot
-        ref={rewindRef}
-        options={{ format: 'png', quality: 1, result: 'tmpfile' }}
-        style={ui.shot}
+    <>
+      <Pressable
+        onPress={openPreview}
+        style={[ui.exportButton, !hasSongs && ui.exportButtonIdle]}
+        accessibilityRole="button"
+        accessibilityHint={`Previews and shares your Monthly Rewind for ${monthLabel}`}
       >
-        <Text style={ui.eyebrow}>MONTHLY REWIND</Text>
-        <Text style={ui.month}>{monthLabel}</Text>
+        <Ionicons name="share-outline" size={18} color={colors.buttonText} />
+        <Text style={ui.exportText}>Export &amp; Share</Text>
+      </Pressable>
 
-        {hasSongs ? (
-          <View style={ui.collage}>
-            {songs.slice(0, MAX_COVERS).map((song, index) => (
-              <View
-                key={`${song.id}-${index}`}
-                style={[ui.cover, { width: coverSize, height: coverSize }]}
-              >
-                {song.coverUrl ? (
-                  <Image
-                    source={{ uri: song.coverUrl }}
-                    resizeMode="cover"
-                    style={ui.coverImage}
-                    onError={(error) => {
-                      console.warn('Monthly Rewind cover failed:', song.title, error.nativeEvent.error);
-                    }}
-                  />
-                ) : null}
-              </View>
-            ))}
-          </View>
-        ) : (
-          <View style={ui.empty}>
-            <Text style={ui.emptyTitle}>No memories yet.</Text>
-            <Text style={ui.emptyText}>
-              Your monthly music story will appear here once you start collecting songs.
-            </Text>
-          </View>
-        )}
-      </ViewShot>
+      <Modal
+        visible={previewOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewOpen(false)}
+      >
+        <View style={ui.backdrop}>
+          <ViewShot
+            ref={rewindRef}
+            options={{ format: 'png', quality: 1, result: 'tmpfile' }}
+            style={ui.card}
+          >
+            <Text style={ui.eyebrow}>MONTHLY REWIND</Text>
+            <Text style={ui.month}>{monthLabel}</Text>
 
-      {hasSongs && (
-        <Pressable onPress={handleExport} style={ui.exportButton} accessibilityRole="button">
-          <Ionicons name="share-outline" size={18} color={colors.buttonText} />
-          <Text style={ui.exportText}>Export &amp; Share</Text>
-        </Pressable>
-      )}
-    </View>
+            <View style={ui.collage}>
+              {covers.map((song, index) => (
+                <View
+                  key={`${song.id}-${index}`}
+                  style={[ui.cover, { width: coverSize, height: coverSize }]}
+                >
+                  {song.coverUrl ? (
+                    <Image
+                      source={{ uri: song.coverUrl }}
+                      resizeMode="cover"
+                      style={ui.coverImage}
+                      onLoadEnd={() => setSettledCovers((count) => count + 1)}
+                      onError={(error) => {
+                        console.warn('Monthly Rewind cover failed:', song.title, error.nativeEvent.error);
+                      }}
+                    />
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </ViewShot>
+
+          <View style={ui.previewActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPreviewOpen(false)}
+              style={ui.cancelButton}
+            >
+              <Text style={ui.cancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !ready || sharing, busy: !ready || sharing }}
+              disabled={!ready || sharing}
+              onPress={handleShare}
+              style={[ui.shareButton, (!ready || sharing) && ui.exportButtonIdle]}
+            >
+              {!ready || sharing ? (
+                <ActivityIndicator color={colors.buttonText} />
+              ) : (
+                <Ionicons name="share-outline" size={18} color={colors.buttonText} />
+              )}
+              <Text style={ui.exportText}>Share</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
 function createStyles(c: Palette) {
   return StyleSheet.create({
-    card: {
-      marginTop: 16,
-      padding: 18,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: c.accentLine,
-      backgroundColor: c.card,
-      shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.25,
-      shadowRadius: 16,
+    backdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(0, 0, 0, 0.72)',
+      // The card keeps its 360 pt export size, so leave little side padding.
+      padding: 8,
     },
-    shot: {
+    previewActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginTop: 20,
+      width: CARD_WIDTH,
+    },
+    cancelButton: {
+      flex: 1,
+      height: 52,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.card,
+    },
+    cancelText: {
+      color: c.text,
+      fontSize: 15,
+      fontWeight: '600',
+    },
+    shareButton: {
+      flex: 1,
+      height: 52,
+      borderRadius: 14,
+      backgroundColor: c.button,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    card: {
+      width: CARD_WIDTH,
+      padding: CARD_PADDING,
+      borderRadius: 18,
       backgroundColor: c.card,
     },
     eyebrow: {
@@ -187,30 +281,9 @@ function createStyles(c: Palette) {
       width: '100%',
       height: '100%',
     },
-    empty: {
-      alignItems: 'center',
-      paddingVertical: 28,
-      paddingHorizontal: 12,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.border,
-      borderRadius: 14,
-    },
-    emptyTitle: {
-      color: c.text,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    emptyText: {
-      color: c.caption,
-      fontSize: 12,
-      marginTop: 7,
-      textAlign: 'center',
-      lineHeight: 19,
-    },
     exportButton: {
-      marginTop: 14,
-      height: 48,
+      marginTop: 32,
+      height: 61,
       borderRadius: 14,
       backgroundColor: c.button,
       flexDirection: 'row',
@@ -218,6 +291,9 @@ function createStyles(c: Palette) {
       justifyContent: 'center',
       gap: 8,
       ...glowShadow(c),
+    },
+    exportButtonIdle: {
+      opacity: 0.5,
     },
     exportText: {
       color: c.buttonText,

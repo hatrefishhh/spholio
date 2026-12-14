@@ -36,7 +36,8 @@
       "expo-sqlite",
       "expo-font",
       "expo-asset",
-      "expo-sharing"
+      "expo-sharing",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

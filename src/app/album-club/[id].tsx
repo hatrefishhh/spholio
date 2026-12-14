@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumCover, formatClubDate, StatusPill } from "@/features/album-club/ui";
 import { useAppContext } from "@/providers/AppProvider";
 import { glowShadow, TYPE, type Palette } from "@/theme/social-theme";
-import { getAllAlbums } from "../../features/music-api/music-service";
+import { useAlbumLookup } from "../../features/music-api/spotify-catalog";
 import {
   getClubDetail,
   joinClub,
@@ -117,6 +117,8 @@ export default function AlbumClubDetailRoute() {
     }
   };
 
+  const findAlbum = useAlbumLookup(detail ? [detail.club.album_id] : []);
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -142,7 +144,7 @@ export default function AlbumClubDetailRoute() {
 
   const { club, participants, reviews, currentUserId, isParticipant } = detail;
 
-  const album = getAllAlbums().find((item) => item.id === club.album_id);
+  const album = findAlbum(club.album_id);
   const deadlineTime = new Date(club.deadline).getTime();
   const deadlinePassed = Number.isFinite(deadlineTime) && deadlineTime <= now;
   const isRevealed = club.status === "revealed" || deadlinePassed;
@@ -162,6 +164,7 @@ export default function AlbumClubDetailRoute() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -277,7 +280,6 @@ export default function AlbumClubDetailRoute() {
                 textAlignVertical="top"
                 maxLength={5000}
               />
-              <Text style={styles.characterCount}>{draft.length} / 5000</Text>
               <TouchableOpacity
                 style={styles.primaryButton}
                 onPress={() => void handleSaveReview()}
@@ -503,7 +505,7 @@ function createStyles(c: Palette) {
       lineHeight: 20,
     },
     reviewEditor: {
-      gap: 8,
+      gap: 10,
     },
     label: {
       ...TYPE.label,
@@ -519,12 +521,6 @@ function createStyles(c: Palette) {
       lineHeight: 22,
       color: c.text,
       backgroundColor: c.background,
-    },
-    characterCount: {
-      color: c.caption,
-      fontSize: 12,
-      textAlign: "right",
-      marginBottom: 6,
     },
     reviewCard: {
       gap: 8,

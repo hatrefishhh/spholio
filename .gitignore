@@ -49,3 +49,8 @@ build
 /assets/models/test/lighting_test_room_*.png
 
 supabase/.temp/
+
+# Claude previews and Blender sources (kept local)
+Claude outputs/
+*.blend
+*.blend1

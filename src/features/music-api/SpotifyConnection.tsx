@@ -14,6 +14,7 @@ import {
 
 import { coverTint, COVER_ICON, type Palette } from '@/theme/social-theme';
 import { supabase } from '../../../lib/supabase';
+import { lookupArtists, splitArtists } from './spotify-artists';
 
 type Status = {
   connected: boolean;
@@ -48,7 +49,12 @@ type ListeningSession = {
   album_name: string | null;
   album_image: string | null;
   listened_seconds: number;
+  started_at: string;
 };
+
+// What the Fav Artist and Played today lists show.
+type ArtistRow = { key: string; title: string; image: string | null };
+type PlayRow = { key: string; title: string; sub: string; at: string; image: string | null };
 
 type FavoriteAlbum = {
   name: string;
@@ -94,17 +100,6 @@ function getWeekStart() {
   return monday;
 }
 
-function getWeekRange() {
-  const monday = getWeekStart();
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-
-  const format = (date: Date) =>
-    `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`;
-
-  return `${format(monday)} – ${format(sunday)}`;
-}
-
 function isToday(dateString: string) {
   const date = new Date(dateString);
   const today = new Date();
@@ -122,8 +117,11 @@ function formatPlayedAt(dateString: string) {
 }
 
 // ------------------------------------------------------------
-// Data: Spotify status, top artists, recent plays and the
-// listening-session stats saved in Supabase.
+// Data: Spotify status and the listening sessions that the
+// spotify-listening-poll function saves in Supabase.
+// Fav Artist and Played today come from those sessions (last 7 days);
+// until a user has any, they fall back to Spotify's own top artists
+// and recently played tracks.
 // ------------------------------------------------------------
 export function useSpotifyProfile(userId: string) {
   const [status, setStatus] = useState<Status | null>(null);
@@ -132,6 +130,10 @@ export function useSpotifyProfile(userId: string) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
+
+  const [sessionArtists, setSessionArtists] = useState<ArtistRow[]>([]);
+  const [sessionToday, setSessionToday] = useState<PlayRow[]>([]);
+  const [recentLoading, setRecentLoading] = useState(true);
 
   const [favoriteAlbums, setFavoriteAlbums] = useState<FavoriteAlbum[]>([]);
   const [favoriteSongs, setFavoriteSongs] = useState<FavoriteSong[]>([]);
@@ -259,7 +261,7 @@ export function useSpotifyProfile(userId: string) {
       while (true) {
         const { data, error } = await supabase
           .from('spotify_listening_sessions')
-          .select('track_id, track_name, artist_name, album_name, album_image, listened_seconds')
+          .select('track_id, track_name, artist_name, album_name, album_image, listened_seconds, started_at')
           .eq('user_id', userId)
           .order('started_at', { ascending: false })
           .range(from, from + pageSize - 1);
@@ -342,6 +344,93 @@ export function useSpotifyProfile(userId: string) {
     }
   }, [userId]);
 
+  // Last 7 days of sessions: most-played artists and the songs played today.
+  const loadRecentStats = useCallback(async () => {
+    try {
+      const since = new Date();
+      since.setDate(since.getDate() - 7);
+
+      const pageSize = 1000;
+      const rows: ListeningSession[] = [];
+
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from('spotify_listening_sessions')
+          .select('track_id, track_name, artist_name, album_name, album_image, listened_seconds, started_at')
+          .eq('user_id', userId)
+          .gte('started_at', since.toISOString())
+          .order('started_at', { ascending: false })
+          .range(from, from + pageSize - 1);
+
+        if (error) throw error;
+
+        const page = (data ?? []) as ListeningSession[];
+        rows.push(...page);
+        if (page.length < pageSize) break;
+      }
+
+      const totals = new Map<string, { name: string; seconds: number }>();
+
+      for (const row of rows) {
+        const seconds = Math.max(0, Number(row.listened_seconds) || 0);
+
+        for (const name of splitArtists(row.artist_name)) {
+          const key = name.toLowerCase();
+          const entry = totals.get(key) ?? { name, seconds: 0 };
+          entry.seconds += seconds;
+          totals.set(key, entry);
+        }
+      }
+
+      const top = Array.from(totals.values())
+        .sort((a, b) => b.seconds - a.seconds)
+        .slice(0, TOP_COUNT);
+
+      // The poller writes a row for every minute of a song: list each song once, newest first.
+      const seen = new Set<string>();
+      const today: PlayRow[] = [];
+
+      for (const row of rows) {
+        if (!row.track_name || !isToday(row.started_at)) continue;
+
+        const key = row.track_id || `${row.track_name}-${row.artist_name}`;
+        if (seen.has(key)) continue;
+
+        seen.add(key);
+        today.push({
+          key,
+          title: row.track_name,
+          sub: row.artist_name || 'Unknown artist',
+          at: formatPlayedAt(row.started_at),
+          image: row.album_image,
+        });
+      }
+
+      if (!alive.current) return;
+
+      const toRows = (photos?: Map<string, { images: { url: string }[] }>) =>
+        top.map((artist) => ({
+          key: artist.name.toLowerCase(),
+          title: artist.name,
+          image: photos?.get(artist.name.toLowerCase())?.images[0]?.url ?? null,
+        }));
+
+      setSessionToday(today.slice(0, 10));
+      setSessionArtists(toRows());
+      setRecentLoading(false);
+
+      // Artist photos come from Spotify (cached after the first lookup).
+      if (top.length > 0) {
+        const photos = await lookupArtists(top.map((artist) => artist.name));
+        if (alive.current) setSessionArtists(toRows(photos));
+      }
+    } catch (error) {
+      console.error('Failed to load recent listening:', error);
+    } finally {
+      if (alive.current) setRecentLoading(false);
+    }
+  }, [userId]);
+
   useEffect(() => {
     alive.current = true;
 
@@ -349,6 +438,7 @@ export function useSpotifyProfile(userId: string) {
       void refresh();
       void loadWeeklyStats();
       void loadFavoriteStats();
+      void loadRecentStats();
     };
 
     // Start loading after the first paint.
@@ -357,6 +447,7 @@ export function useSpotifyProfile(userId: string) {
     const timer = setInterval(() => {
       void loadWeeklyStats();
       void loadFavoriteStats();
+      void loadRecentStats();
     }, 60_000);
 
     const listener = AppState.addEventListener('change', (state) => {
@@ -369,7 +460,7 @@ export function useSpotifyProfile(userId: string) {
       listener.remove();
       clearInterval(timer);
     };
-  }, [refresh, loadWeeklyStats, loadFavoriteStats]);
+  }, [refresh, loadWeeklyStats, loadFavoriteStats, loadRecentStats]);
 
   const connect = useCallback(async () => {
     if (starting.current) return;
@@ -404,15 +495,35 @@ export function useSpotifyProfile(userId: string) {
     }
   }, [invoke]);
 
-  const todayTracks = tracks.filter((item) => isToday(item.played_at));
+  const artistRows: ArtistRow[] =
+    sessionArtists.length > 0
+      ? sessionArtists
+      : artists.map((artist) => ({
+          key: artist.id,
+          title: artist.name,
+          image: artist.images?.[0]?.url ?? null,
+        }));
+
+  const todayRows: PlayRow[] =
+    sessionToday.length > 0
+      ? sessionToday
+      : tracks
+          .filter((item) => isToday(item.played_at))
+          .map((item, index) => ({
+            key: `${item.track.id}-${item.played_at}-${index}`,
+            title: item.track.name,
+            sub: item.track.artists.map((artist) => artist.name).join(', '),
+            at: formatPlayedAt(item.played_at),
+            image: item.track.album.images?.[0]?.url ?? null,
+          }));
 
   return {
     status,
-    artists,
-    todayTracks,
+    artistRows,
+    todayRows,
     message,
     busy,
-    loadingData,
+    loadingData: loadingData || recentLoading,
     favoriteAlbums,
     favoriteSongs,
     favoriteLoading,
@@ -490,8 +601,8 @@ export function ListeningDashboard({
   const [tab, setTab] = useState<Tab>('artist');
   const {
     status,
-    artists,
-    todayTracks,
+    artistRows,
+    todayRows,
     loadingData,
     favoriteAlbums,
     favoriteSongs,
@@ -503,11 +614,7 @@ export function ListeningDashboard({
   const rows: Row[] = useMemo(() => {
     switch (tab) {
       case 'artist':
-        return artists.map((artist) => ({
-          key: artist.id,
-          title: artist.name,
-          image: artist.images?.[0]?.url ?? null,
-        }));
+        return artistRows;
       case 'album':
         return favoriteAlbums.map((album) => ({
           key: `${album.name}|${album.artist}`,
@@ -523,15 +630,9 @@ export function ListeningDashboard({
           image: song.image,
         }));
       case 'today':
-        return todayTracks.map((item, index) => ({
-          key: `${item.track.id}-${item.played_at}-${index}`,
-          title: item.track.name,
-          sub: item.track.artists.map((artist) => artist.name).join(', '),
-          at: formatPlayedAt(item.played_at),
-          image: item.track.album.images?.[0]?.url ?? null,
-        }));
+        return todayRows;
     }
-  }, [tab, artists, favoriteAlbums, favoriteSongs, todayTracks]);
+  }, [tab, artistRows, favoriteAlbums, favoriteSongs, todayRows]);
 
   if (!status?.connected) return null;
 
@@ -546,20 +647,12 @@ export function ListeningDashboard({
   return (
     <View style={styles.dashboard}>
       <View
-        style={[
-          styles.weeklyCard,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.accentLine,
-            shadowColor: colors.accent,
-          },
-        ]}
+        style={[styles.weeklyCard, { backgroundColor: colors.card }]}
       >
         <Text style={[styles.weeklyTitle, { color: colors.text }]}>listening time of the week𑣲⋆</Text>
         <Text style={[styles.weeklyTime, { color: colors.accent }]}>
           {weeklyLoading ? '…' : formatWeekTime(weeklySeconds)}
         </Text>
-        <Text style={[styles.dateText, { color: colors.caption }]}>{getWeekRange()}</Text>
       </View>
 
       <ScrollView
@@ -676,10 +769,6 @@ const styles = StyleSheet.create({
     marginTop: 18,
     padding: 18,
     borderRadius: 6,
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
   },
   weeklyTitle: {
     fontSize: 16,
@@ -692,11 +781,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -1,
     marginTop: 8,
-  },
-  dateText: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 6,
   },
   pillScroller: {
     marginTop: 24,

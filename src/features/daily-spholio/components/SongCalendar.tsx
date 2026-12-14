@@ -72,9 +72,6 @@ export function SongCalendar({ songsByDate, month: currentMonth, onChangeMonth }
 
   return (
     <View style={ui.card}>
-      <Text style={ui.title}>Song Calendar</Text>
-      <Text style={ui.subtitle}>Your musical memories, day by day.</Text>
-
       {/* Month navigation */}
       <View style={ui.monthRow}>
         <Pressable
@@ -128,7 +125,6 @@ export function SongCalendar({ songsByDate, month: currentMonth, onChangeMonth }
                   style={[
                     ui.cell,
                     hasSongs && ui.cellWithSongs,
-                    isToday && ui.cellToday,
                     isSelected && ui.cellSelected,
                   ]}
                 >
@@ -136,6 +132,8 @@ export function SongCalendar({ songsByDate, month: currentMonth, onChangeMonth }
                     style={[
                       ui.dayText,
                       hasSongs && ui.dayTextWithSongs,
+                      // Today is marked by its number (no outline).
+                      isToday && ui.dayTextToday,
                       isSelected && ui.dayTextSelected,
                     ]}
                   >
@@ -182,22 +180,7 @@ function createStyles(c: Palette) {
       marginTop: 32,
       padding: 16,
       borderRadius: 18,
-      borderWidth: 1,
-      borderColor: c.border,
       backgroundColor: c.card,
-    },
-    title: {
-      fontSize: 20,
-      lineHeight: 26,
-      fontWeight: '700',
-      color: c.text,
-    },
-    subtitle: {
-      fontSize: 12,
-      lineHeight: 18,
-      color: c.caption,
-      marginTop: 4,
-      marginBottom: 14,
     },
     monthRow: {
       flexDirection: 'row',
@@ -236,18 +219,12 @@ function createStyles(c: Palette) {
       flex: 1,
       height: 40,
       borderRadius: 10,
-      borderWidth: 1,
-      borderColor: 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 3,
     },
     cellWithSongs: {
       backgroundColor: c.accentSoft,
-    },
-    cellToday: {
-      borderWidth: 1.5,
-      borderColor: c.accent,
     },
     cellSelected: {
       backgroundColor: c.accent,
@@ -259,6 +236,10 @@ function createStyles(c: Palette) {
     },
     dayTextWithSongs: {
       color: c.text,
+    },
+    dayTextToday: {
+      color: c.accent,
+      fontWeight: '800',
     },
     dayTextSelected: {
       color: c.buttonText,

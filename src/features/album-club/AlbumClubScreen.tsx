@@ -1,9 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+  type DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,26 +22,48 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemeButton } from "@/components/social/ThemeButton";
 import { useAppContext } from "@/providers/AppProvider";
 import { glowShadow, TYPE, type Palette } from "@/theme/social-theme";
-import {
-  getAllAlbums,
-  searchAlbums,
-  type MusicAlbum,
-} from "../music-api/music-service";
+import { searchAlbums, type MusicAlbum } from "../music-api/music-service";
+import { useAlbumLookup, useSpotifySearch } from "../music-api/spotify-catalog";
 import { addClub, getAllClubs } from "./club-service";
 import type { Club } from "./types";
 import { AlbumCover, formatClubDate, StatusPill } from "./ui";
 
+// How far ahead a club's deadline must be. 15 minutes for testing; the
+// planned value is 72 hours (72 * 60). The messages below follow this number.
+const MIN_DEADLINE_MINUTES = 15;
+
+function formatMinimumDeadline() {
+  const minutes = MIN_DEADLINE_MINUTES;
+  if (minutes % 60 !== 0) return `${minutes} minutes`;
+  const hours = minutes / 60;
+  return hours === 1 ? "1 hour" : `${hours} hours`;
+}
+
+function minimumDeadline() {
+  return new Date(Date.now() + MIN_DEADLINE_MINUTES * 60 * 1000);
+}
+
+// Suggested deadline: one week from today at 20:00 (phone's local time).
+function defaultDeadline() {
+  const date = new Date();
+  date.setDate(date.getDate() + 7);
+  date.setHours(20, 0, 0, 0);
+  return date;
+}
+
 export default function AlbumClubScreen() {
   const router = useRouter();
   const theme = useAppContext();
-  const { colors } = theme;
+  const { colors, darkMode } = theme;
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [clubs, setClubs] = useState<Club[]>([]);
   const [showForm, setShowForm] = useState(false);
 
   const [title, setTitle] = useState("");
-  const [deadline, setDeadline] = useState("");
+  const [deadline, setDeadline] = useState(() => defaultDeadline());
+  const [minDeadline, setMinDeadline] = useState(() => minimumDeadline());
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const [albumQuery, setAlbumQuery] = useState("");
   const [selectedAlbum, setSelectedAlbum] =
@@ -84,10 +111,14 @@ export default function AlbumClubScreen() {
       new Date(club.deadline).getTime() <= now
   );
 
-  const searchResults = searchAlbums(albumQuery);
+  // Album search: Spotify first, sample albums when Spotify can't be used.
+  const albumSearch = useSpotifySearch<MusicAlbum>("album", albumQuery);
+  const usingSampleAlbums = !!albumSearch.fallbackReason;
+  const searchResults = usingSampleAlbums ? searchAlbums(albumQuery) : albumSearch.results;
+  const albumQueryTooShort = albumQuery.trim().length > 0 && !albumSearch.searching;
 
-  const findAlbum = (albumId: string) =>
-    getAllAlbums().find((item) => item.id === albumId);
+  // Albums can be sample albums or Spotify albums (looked up by id).
+  const findAlbum = useAlbumLookup(clubs.map((club) => club.album_id));
 
   const selectAlbum = (album: MusicAlbum) => {
     setSelectedAlbum(album);
@@ -98,7 +129,7 @@ export default function AlbumClubScreen() {
   const createClub = async () => {
     if (creating) return;
 
-    if (!title.trim() || !selectedAlbum || !deadline.trim()) {
+    if (!title.trim() || !selectedAlbum) {
       Alert.alert(
         "Missing Information",
         "Please fill in all fields and select an album."
@@ -106,24 +137,12 @@ export default function AlbumClubScreen() {
       return;
     }
 
-    const deadlineDate = new Date(deadline);
+    const deadlineDate = deadline;
 
-    if (Number.isNaN(deadlineDate.getTime())) {
-      Alert.alert(
-        "Invalid Date",
-        "Please enter a valid deadline."
-      );
-      return;
-    }
-
-    const minimumDeadline = new Date(
-      Date.now() + 72 * 60 * 60 * 1000
-    );
-
-    if (deadlineDate < minimumDeadline) {
+    if (deadlineDate < minimumDeadline()) {
       Alert.alert(
         "Invalid Deadline",
-        "The deadline must be at least 72 hours from now."
+        `The deadline must be at least ${formatMinimumDeadline()} from now.`
       );
       return;
     }
@@ -140,9 +159,9 @@ export default function AlbumClubScreen() {
       await loadData();
 
       setTitle("");
-      setDeadline("");
       setAlbumQuery("");
       setSelectedAlbum(null);
+      setPickerOpen(false);
       setShowForm(false);
 
       Alert.alert(
@@ -166,9 +185,46 @@ export default function AlbumClubScreen() {
   const cancelForm = () => {
     setShowForm(false);
     setTitle("");
-    setDeadline("");
     setAlbumQuery("");
     setSelectedAlbum(null);
+    setPickerOpen(false);
+  };
+
+  const openForm = () => {
+    setMinDeadline(minimumDeadline());
+    setDeadline(defaultDeadline());
+    setShowForm(true);
+  };
+
+  // iOS: calendar + time shown inline under the field.
+  // Android: the system date dialog, then the time dialog.
+  const openDeadlinePicker = () => {
+    if (Platform.OS !== "android") {
+      setPickerOpen((open) => !open);
+      return;
+    }
+
+    DateTimePickerAndroid.open({
+      value: deadline,
+      mode: "date",
+      minimumDate: minDeadline,
+      onChange: (event, date) => {
+        if (event.type !== "set" || !date) return;
+
+        DateTimePickerAndroid.open({
+          value: date,
+          mode: "time",
+          is24Hour: true,
+          onChange: (timeEvent, time) => {
+            if (timeEvent.type === "set" && time) setDeadline(time);
+          },
+        });
+      },
+    });
+  };
+
+  const onPickDeadline = (_event: DateTimePickerEvent, date?: Date) => {
+    if (date) setDeadline(date);
   };
 
   const openClubDetail = (clubId: string) => {
@@ -187,12 +243,20 @@ export default function AlbumClubScreen() {
         style={({ pressed }) => [styles.clubCard, pressed && styles.pressed]}
         onPress={() => openClubDetail(club.id)}
         accessibilityRole="button"
+        accessibilityHint="Opens the club details"
       >
         <View style={styles.clubTop}>
           <AlbumCover album={album} albumId={club.album_id} size={56} radius={10} colors={colors} />
           <View style={styles.clubInfo}>
-            <Text style={styles.clubTitle}>{club.title}</Text>
-            <Text style={styles.clubMeta}>Album: {album?.title ?? club.album_id}</Text>
+            {/* "Album by Artist" first; the name the host gave the club underneath.
+                Until the album is found, the club name stands in as the title. */}
+            <Text style={styles.clubTitle}>
+              {album?.title ?? club.title}
+              {!!album?.artistNames.length && (
+                <Text style={styles.clubArtist}> by {album.artistNames.join(", ")}</Text>
+              )}
+            </Text>
+            {!!album?.title && <Text style={styles.clubMeta}>{club.title}</Text>}
           </View>
         </View>
 
@@ -203,13 +267,7 @@ export default function AlbumClubScreen() {
           </View>
         )}
 
-        <View style={styles.clubBottom}>
-          <StatusPill revealed={revealed} colors={colors} />
-          <View style={styles.viewDetail}>
-            <Text style={styles.viewDetailText}>View Details</Text>
-            <Ionicons name="chevron-forward" size={15} color={colors.accent} />
-          </View>
-        </View>
+        <StatusPill revealed={revealed} colors={colors} />
       </Pressable>
     );
   };
@@ -217,19 +275,20 @@ export default function AlbumClubScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Album Club</Text>
+          <Text style={styles.title}>Album Club⭑.ᐟ</Text>
           <ThemeButton {...theme} />
         </View>
 
         {/* Create Button */}
         {!showForm && (
-          <TouchableOpacity style={styles.createButton} onPress={() => setShowForm(true)}>
+          <TouchableOpacity style={styles.createButton} onPress={openForm}>
             <Ionicons name="add" size={20} color={colors.buttonText} />
             <Text style={styles.createButtonText}>Create a Club</Text>
           </TouchableOpacity>
@@ -279,7 +338,19 @@ export default function AlbumClubScreen() {
 
             {!selectedAlbum && (
               <View style={styles.searchResults}>
-                {searchResults.length > 0 ? (
+                {usingSampleAlbums && (
+                  <Text style={styles.fieldHint}>
+                    {albumSearch.fallbackReason} Showing sample albums for now.
+                  </Text>
+                )}
+
+                {albumQuery.trim().length === 0 ? (
+                  <Text style={styles.emptyText}>Search Spotify for the album your club will listen to.</Text>
+                ) : albumQueryTooShort ? (
+                  <Text style={styles.emptyText}>Type at least 2 letters to search.</Text>
+                ) : albumSearch.loading ? (
+                  <ActivityIndicator color={colors.accent} />
+                ) : searchResults.length > 0 ? (
                   searchResults.map((album) => (
                     <TouchableOpacity
                       key={album.id}
@@ -302,14 +373,42 @@ export default function AlbumClubScreen() {
               </View>
             )}
 
-            <Text style={styles.label}>Deadline (YYYY-MM-DD HH:mm)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="2026-12-10T20:00:00+08:00"
-              placeholderTextColor={colors.placeholder}
-              value={deadline}
-              onChangeText={setDeadline}
-            />
+            <Text style={styles.label}>Deadline</Text>
+            <View style={styles.deadlineField}>
+              <Pressable
+                style={[styles.input, styles.dateInput]}
+                onPress={openDeadlinePicker}
+                accessibilityRole="button"
+                accessibilityLabel={`Deadline, ${formatClubDate(deadline.toISOString())}`}
+                accessibilityState={{ expanded: pickerOpen }}
+              >
+                <Ionicons name="calendar-outline" size={18} color={colors.accent} />
+                <Text style={styles.dateText}>{formatClubDate(deadline.toISOString())}</Text>
+                {Platform.OS === "ios" && (
+                  <Ionicons
+                    name={pickerOpen ? "chevron-up" : "chevron-down"}
+                    size={16}
+                    color={colors.muted}
+                  />
+                )}
+              </Pressable>
+
+              <Text style={styles.fieldHint}>At least {formatMinimumDeadline()} from now.</Text>
+
+              {Platform.OS === "ios" && pickerOpen && (
+                <View style={styles.pickerBox}>
+                  <DateTimePicker
+                    value={deadline}
+                    mode="datetime"
+                    display="inline"
+                    minimumDate={minDeadline}
+                    onChange={onPickDeadline}
+                    themeVariant={darkMode ? "dark" : "light"}
+                    accentColor={colors.accent}
+                  />
+                </View>
+              )}
+            </View>
 
             <TouchableOpacity
               style={[styles.createButton, styles.formButton, creating && styles.disabledButton]}
@@ -335,7 +434,7 @@ export default function AlbumClubScreen() {
             {/* Active Clubs */}
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Active Clubs</Text>
+                <Text style={styles.sectionTitle}>Active Clubs๋࣭. ⭑</Text>
               </View>
 
               {activeClubs.length > 0 ? (
@@ -348,7 +447,7 @@ export default function AlbumClubScreen() {
             {/* Revealed Clubs */}
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Revealed Clubs</Text>
+                <Text style={styles.sectionTitle}>{"Revealed Clubs \u200Eꫂ᭪݁"}</Text>
                 <Text style={styles.sectionCount}>
                   {revealedClubs.length} {revealedClubs.length === 1 ? "club" : "clubs"}
                 </Text>
@@ -448,6 +547,10 @@ function createStyles(c: Palette) {
       ...TYPE.cardTitle,
       color: c.text,
     },
+    clubArtist: {
+      fontWeight: "400",
+      color: c.caption,
+    },
     clubMeta: {
       fontSize: 13,
       lineHeight: 18,
@@ -462,21 +565,6 @@ function createStyles(c: Palette) {
       fontSize: 12,
       lineHeight: 18,
       color: c.caption,
-    },
-    clubBottom: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    viewDetail: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 2,
-    },
-    viewDetailText: {
-      fontSize: 13,
-      fontWeight: "600",
-      color: c.accent,
     },
     emptyText: {
       fontSize: 13,
@@ -508,6 +596,32 @@ function createStyles(c: Palette) {
       paddingVertical: 13,
       fontSize: 14,
       marginBottom: 18,
+    },
+    deadlineField: {
+      gap: 8,
+      marginBottom: 18,
+    },
+    dateInput: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: 0,
+    },
+    dateText: {
+      flex: 1,
+      color: c.text,
+      fontSize: 14,
+    },
+    fieldHint: {
+      fontSize: 12,
+      lineHeight: 16,
+      color: c.caption,
+    },
+    pickerBox: {
+      borderRadius: 12,
+      backgroundColor: c.background,
+      overflow: "hidden",
+      paddingHorizontal: 4,
     },
     searchResults: {
       marginBottom: 18,

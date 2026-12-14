@@ -1,1 +1,1 @@
-export { default } from './LightingTestScreen';
+export { default } from './GenreRoomScreen';

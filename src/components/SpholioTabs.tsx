@@ -1,44 +1,49 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Tabs, TabSlot, TabList, TabTrigger } from 'expo-router/ui';
-import type { TabTriggerSlotProps } from 'expo-router/ui';
-import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { NativeTabs } from 'expo-router/native-tabs';
+
 import { useAppContext } from '@/providers/AppProvider';
 
-type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'> & {
-  icon: ComponentProps<typeof Ionicons>['name'];
-  activeIcon: ComponentProps<typeof Ionicons>['name'];
-};
+// iOS draws SF Symbols, which are built in and ready at once. Android gets one
+// Ionicon per tab (tinted when selected): giving it a second, selected image would
+// load two images separately, and react-native-screens throws if the selected one
+// arrives first.
+const TABS = [
+  { name: 'index', label: 'GenreRoom', sf: { default: 'cube', selected: 'cube.fill' }, android: 'cube' },
+  {
+    name: 'album-club',
+    label: 'AlbumClub',
+    sf: { default: 'record.circle', selected: 'record.circle.fill' },
+    android: 'disc',
+  },
+  { name: 'daily-spholio', label: 'DailySpholio', sf: 'music.note', android: 'musical-notes' },
+  { name: 'profile', label: 'Profile', sf: { default: 'person', selected: 'person.fill' }, android: 'person' },
+] as const;
 
-function TabButton({ children, isFocused, icon, activeIcon, ...props }: TabButtonProps) {
-  const { colors, styles } = useAppContext();
-  return <Pressable {...props} accessibilityRole="tab" accessibilityState={{ selected: isFocused }} style={styles.tabButton}>
-    <Ionicons name={isFocused ? activeIcon : icon} size={24} color={isFocused ? colors.accent : colors.muted} />
-    <Text style={[styles.tabText, isFocused && styles.activeTabText]}>{children}</Text>
-  </Pressable>;
-}
-
+// The system tab bar: on iOS 26 it is the floating Liquid Glass capsule, with the
+// selection lens sliding between icons. Icons only, as in the reference video.
 export default function SpholioTabs() {
-  const { styles, colors } = useAppContext();
-  const insets = useSafeAreaInsets();
-  return <Tabs style={styles.container}>
-    <TabSlot style={{ flex: 1 }} />
-    <TabList asChild>
-      <View style={StyleSheet.flatten([styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8), paddingLeft: insets.left, paddingRight: insets.right, backgroundColor: colors.card }])}>
-        <TabTrigger name="genre-room" href="/" asChild>
-          <TabButton icon="cube-outline" activeIcon="cube">GenreRoom</TabButton>
-        </TabTrigger>
-        <TabTrigger name="album-club" href="/album-club" asChild>
-          <TabButton icon="disc-outline" activeIcon="disc">AlbumClub</TabButton>
-        </TabTrigger>
-        <TabTrigger name="daily-spholio" href="/daily-spholio" asChild>
-          <TabButton icon="musical-notes-outline" activeIcon="musical-notes">DailySpholio</TabButton>
-        </TabTrigger>
-        <TabTrigger name="profile" href="/profile" asChild>
-          <TabButton icon="person-outline" activeIcon="person">Profile</TabButton>
-        </TabTrigger>
-      </View>
-    </TabList>
-  </Tabs>;
+  const { colors } = useAppContext();
+
+  return (
+    <NativeTabs
+      tintColor={colors.accent}
+      iconColor={{ default: colors.muted, selected: colors.accent }}
+      minimizeBehavior="never"
+    >
+      {TABS.map((tab) => (
+        <NativeTabs.Trigger key={tab.name} name={tab.name}>
+          {/* Hidden label still names the tab for VoiceOver. */}
+          <NativeTabs.Trigger.Label hidden>{tab.label}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon
+            sf={tab.sf}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name={tab.android} />}
+            renderingMode="template"
+          />
+        </NativeTabs.Trigger>
+      ))}
+      {/* Old links that only redirect to the room: keep them out of the bar. */}
+      <NativeTabs.Trigger name="genre-room" hidden />
+      <NativeTabs.Trigger name="lighting-test" hidden />
+    </NativeTabs>
+  );
 }

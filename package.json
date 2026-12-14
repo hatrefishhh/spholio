@@ -6,6 +6,7 @@
     "@expo-google-fonts/noto-serif": "^0.4.2",
     "@expo/ui": "~58.0.30",
     "@expo/vector-icons": "^15.0.2",
+    "@react-native-community/datetimepicker": "9.2.1",
     "@react-three/fiber": "^9",
     "@supabase/supabase-js": "^2.119.2",
     "base64-arraybuffer": "^1.0.2",
