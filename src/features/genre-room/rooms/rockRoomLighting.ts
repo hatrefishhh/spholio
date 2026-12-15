@@ -31,6 +31,16 @@ export type RoomLight =
       /** half-angle of the cone, radians */
       angle: number;
       penumbra: number;
+    }
+  | {
+      /** sunlight or moonlight: parallel rays from `position` towards `target` */
+      kind: 'directional';
+      id: string;
+      position: Vec3;
+      target: Vec3;
+      color: string;
+      /** lux (three.js physical units) */
+      intensity: number;
     };
 
 export type FixturePart = {

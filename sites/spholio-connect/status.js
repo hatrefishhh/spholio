@@ -4,6 +4,7 @@ const messages = {
   invalid: ['連結已過期或已使用', '請返回 Spholio，重新點選「連結 Spotify 帳號」。'],
   failed: ['暫時無法完成連結', '請返回 Spholio 更新狀態，或稍後重新連結。'],
   'already-linked': ['此 Spotify 帳號已連結其他帳號', '請使用另一個 Spotify 帳號，或聯絡 Spholio 管理者確認既有綁定。'],
+  'not-allowed': ['這個 Spotify 帳號不在測試名單', 'Spholio 目前只開放給名單上的 Spotify 帳號。請把你 Spotify 帳號的 email（spotify.com/account 個人資料頁上的那個）給 Spholio 管理者，加入名單後再回 Spholio 重新連結。'],
 };
 const status = new URLSearchParams(location.search).get('status');
 if (Object.hasOwn(messages, status)) {

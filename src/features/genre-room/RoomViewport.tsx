@@ -6,14 +6,21 @@ import type { ReactNode, RefObject } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import { ACESFilmicToneMapping, SRGBColorSpace, type OrthographicCamera } from 'three';
 
-import { RoomLights, RoomModel } from './RoomScene';
+import { lightingFor, RoomLights, RoomModel } from './RoomScene';
 import { fitOrbitCamera, type Orbit } from './rooms/fitCamera';
 import type { RoomDefinition } from './rooms/types';
 
 // The 3D room filling the screen: orthographic corner view, one-finger orbit,
-// pinch zoom. The camera keeps the whole room between the top and bottom overlays.
+// pinch zoom, two-finger pan. The camera keeps the whole room between the top and
+// bottom overlays (until you zoom in).
 
-const initialOrbit = (): Orbit => ({ azimuth: Math.PI / 4, elevation: 0.62, zoom: 1 });
+const initialOrbit = (): Orbit => ({ azimuth: Math.PI / 4, elevation: 0.62, zoom: 1, panX: 0, panY: 0 });
+// Turning stops when you face the back wall (azimuth 0) or the left wall (90°):
+// beyond that the outside of a wall would hide the room.
+const AZIMUTH = [0, Math.PI / 2] as const;
+// From almost level with the floor (walls seen straight on) to almost overhead.
+const ELEVATION = [0.05, 1.4] as const;
+const ZOOM = [0.8, 5] as const;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 export type Insets = { top: number; bottom: number };
@@ -36,13 +43,24 @@ class ModelBoundary extends Component<
   }
 }
 
-function OrbitCamera({ orbit, room, insets }: { orbit: RefObject<Orbit>; room: RoomDefinition; insets: Insets }) {
+function OrbitCamera({
+  orbit,
+  room,
+  insets,
+  metresPerPixelRef,
+}: {
+  orbit: RefObject<Orbit>;
+  room: RoomDefinition;
+  insets: Insets;
+  /** written each frame, so two-finger drags move the view by the right amount */
+  metresPerPixelRef: RefObject<number>;
+}) {
   const size = useThree((state) => state.size);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => invalidate(), [size.width, size.height, insets.top, insets.bottom, room, invalidate]);
   useFrame(({ camera }) => {
     if (size.width > 0 && size.height > 0) {
-      fitOrbitCamera(camera as OrthographicCamera, room.bounds, orbit.current, {
+      metresPerPixelRef.current = fitOrbitCamera(camera as OrthographicCamera, room.bounds, orbit.current, {
         width: size.width,
         height: size.height,
         top: insets.top,
@@ -82,6 +100,7 @@ export function RoomViewport({
   resetSignal,
   onLoaded,
   background,
+  dark = false,
 }: {
   room: RoomDefinition;
   /** false while the tab is hidden or the app is in the background */
@@ -94,8 +113,11 @@ export function RoomViewport({
   onLoaded: (roomId: string) => void;
   /** colour behind the room: the app theme's background */
   background: string;
+  /** app theme; a room with night lighting uses it in dark mode */
+  dark?: boolean;
 }) {
   const orbit = useRef(initialOrbit());
+  const metresPerPixelRef = useRef(0.01);
   const invalidate = useRef<(() => void) | null>(null);
   const previous = useRef({ count: 0, x: 0, y: 0, distance: 0 });
 
@@ -105,10 +127,10 @@ export function RoomViewport({
     invalidate.current?.();
   }, [room.id, resetSignal]);
 
-  // The canvas only draws on demand: draw again when the theme changes colour.
+  // The canvas only draws on demand: draw again when the theme changes.
   useEffect(() => {
     invalidate.current?.();
-  }, [background]);
+  }, [background, dark]);
 
   const onCanvasReady = useCallback((fn: (() => void) | null) => {
     invalidate.current = fn;
@@ -128,16 +150,22 @@ export function RoomViewport({
         onPanResponderMove: ({ nativeEvent: { touches } }) => {
           const count = touches.length;
           if (!count) return;
-          const { pageX: x, pageY: y } = touches[0];
-          const distance = count >= 2 ? Math.hypot(x - touches[1].pageX, y - touches[1].pageY) : 0;
+          // One finger: where it is. Two: the point between them, and how far apart they are.
+          const [first, second] = touches;
+          const x = count >= 2 ? (first.pageX + second.pageX) / 2 : first.pageX;
+          const y = count >= 2 ? (first.pageY + second.pageY) / 2 : first.pageY;
+          const distance = count >= 2 ? Math.hypot(first.pageX - second.pageX, first.pageY - second.pageY) : 0;
           const old = previous.current;
           if (count === old.count) {
+            const view = orbit.current;
             if (count === 1) {
-              // Stay on the open side of the room: the two walls hide the rest.
-              orbit.current.azimuth = clamp(orbit.current.azimuth - (x - old.x) * 0.008, 0.12, 1.45);
-              orbit.current.elevation = clamp(orbit.current.elevation + (y - old.y) * 0.006, 0.25, 1.15);
-            } else if (old.distance > 0) {
-              orbit.current.zoom = clamp((orbit.current.zoom * distance) / old.distance, 0.8, 2.4);
+              view.azimuth = clamp(view.azimuth - (x - old.x) * 0.008, ...AZIMUTH);
+              view.elevation = clamp(view.elevation + (y - old.y) * 0.006, ...ELEVATION);
+            } else {
+              if (old.distance > 0) view.zoom = clamp((view.zoom * distance) / old.distance, ...ZOOM);
+              // Both fingers moving together slide the room with them.
+              view.panX = (view.panX ?? 0) - (x - old.x) * metresPerPixelRef.current;
+              view.panY = (view.panY ?? 0) + (y - old.y) * metresPerPixelRef.current;
             }
             invalidate.current?.();
           }
@@ -172,12 +200,12 @@ export function RoomViewport({
           };
         }}
       >
-        <CanvasBridge exposure={room.lighting.exposure} onReady={onCanvasReady} />
-        <OrbitCamera orbit={orbit} room={room} insets={insets} />
-        <RoomLights room={room} on background={background} />
+        <CanvasBridge exposure={lightingFor(room, dark).exposure} onReady={onCanvasReady} />
+        <OrbitCamera orbit={orbit} room={room} insets={insets} metresPerPixelRef={metresPerPixelRef} />
+        <RoomLights room={room} on background={background} dark={dark} />
         <ModelBoundary key={room.id} onError={handleError}>
           <Suspense fallback={null}>
-            <RoomModel room={room} onLoaded={handleLoaded} />
+            <RoomModel room={room} dark={dark} onLoaded={handleLoaded} />
           </Suspense>
         </ModelBoundary>
       </Canvas>
@@ -190,7 +218,7 @@ export function RoomViewport({
         <View
           style={StyleSheet.absoluteFill}
           {...gestures.panHandlers}
-          accessibilityLabel="Drag with one finger to turn the room, pinch to zoom"
+          accessibilityLabel="Drag with one finger to turn the room, pinch to zoom, drag with two fingers to move"
         />
       )}
     </View>

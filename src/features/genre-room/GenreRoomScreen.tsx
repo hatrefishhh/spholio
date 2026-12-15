@@ -52,6 +52,7 @@ export default function GenreRoomScreen() {
         <RoomViewport
           room={definition}
           background={background}
+          dark={dark}
           active={visible}
           interactive={loaded && !listening.loading && !locked}
           insets={insets}

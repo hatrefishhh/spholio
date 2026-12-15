@@ -31,10 +31,20 @@ const COVER_GAP = 6;
 const CARD_WIDTH = 360;
 // Share anyway if some covers have not loaded by then.
 const COVER_WAIT_MS = 4000;
-// Let the preview close before the share sheet opens.
-const SHARE_DELAY_MS = 350;
+// Give up on a capture that never finishes, so the button cannot spin forever.
+const CAPTURE_TIMEOUT_MS = 10000;
 const CARD_PADDING = 18;
 const MONO = Platform.select({ ios: 'Courier New', default: 'monospace' });
+
+// Resolves to undefined if `promise` takes longer than `ms`.
+function withTimeout<T>(promise: Promise<T> | undefined, ms: number): Promise<T | undefined> {
+  if (!promise) return Promise.resolve(undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 // On screen this is only the "Export & Share" button. It opens a preview of the
 // Monthly Rewind image (month + up to 8 covers); "Share" captures that preview.
@@ -90,6 +100,7 @@ export function MonthlyRewind({ songsByDate, month: currentMonth }: MonthlyRewin
     }
     setSettledCovers(0);
     setWaitedEnough(false);
+    setSharing(false);
     setPreviewOpen(true);
   };
 
@@ -98,7 +109,7 @@ export function MonthlyRewind({ songsByDate, month: currentMonth }: MonthlyRewin
     setSharing(true);
 
     try {
-      const uri = await rewindRef.current?.capture?.();
+      const uri = await withTimeout(rewindRef.current?.capture?.(), CAPTURE_TIMEOUT_MS);
 
       if (!uri) {
         Alert.alert('Export failed', 'Unable to create the image.');
@@ -112,13 +123,15 @@ export function MonthlyRewind({ songsByDate, month: currentMonth }: MonthlyRewin
         return;
       }
 
-      setPreviewOpen(false);
-      await new Promise((resolve) => setTimeout(resolve, SHARE_DELAY_MS));
+      // Open the share sheet on top of the preview and close the preview afterwards.
+      // Closing it first raced with the sheet: while the preview was still fading out,
+      // iOS refused to show the sheet, and shareAsync never settled (endless spinner).
       await Sharing.shareAsync(uri, {
         mimeType: 'image/png',
         dialogTitle: 'Share your Monthly Rewind',
         UTI: 'public.png',
       });
+      setPreviewOpen(false);
     } catch (error) {
       console.error('Monthly Rewind export failed:', error);
       Alert.alert('Export failed', 'Something went wrong while creating your Monthly Rewind.');

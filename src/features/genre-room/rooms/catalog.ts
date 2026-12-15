@@ -1,3 +1,4 @@
+import { JPOP_ROOM } from './jpopRoom';
 import { KPOP_ROOM } from './kpopRoom';
 import { ROCK_ROOM } from './rockRoom';
 import type { RoomDefinition } from './types';
@@ -22,7 +23,7 @@ export type RoomEntry = {
   definition: RoomDefinition | null;
 };
 
-export const ROOM_UNLOCK_SECONDS = 0;
+export const ROOM_UNLOCK_SECONDS = 15 * 60;
 
 export const ROOMS: RoomEntry[] = [
   {
@@ -47,7 +48,7 @@ export const ROOMS: RoomEntry[] = [
     genreLabel: 'J-pop',
     keywords: ['j-pop', 'jpop', 'j-rock', 'j-rap', 'japanese', 'anime'],
     unlockSeconds: ROOM_UNLOCK_SECONDS,
-    definition: null,
+    definition: JPOP_ROOM,
   },
 ];
 

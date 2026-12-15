@@ -1,0 +1,243 @@
+{
+  "roomId": "jpop_room",
+  "version": 1,
+  "units": "meters",
+  "coordinates": "three.js / glTF: +Y up, floor surface at y = 0, room centre at x = 0, z = 0; the left wall is at x = -2, the back wall at z = -2",
+  "source": "positions from total/jpop_room.blend (design2_jpop); each GLB has its origin at its bottom centre",
+  "environment": {
+    "assetId": "jpop_room_base",
+    "assetVersion": 1,
+    "file": "environment/jpop_room_base.glb",
+    "position": [
+      0,
+      0,
+      0
+    ]
+  },
+  "items": [
+    {
+      "instanceId": "jpop_credenza-1",
+      "assetId": "jpop_credenza",
+      "assetVersion": 1,
+      "file": "furniture/jpop_credenza.glb",
+      "position": [
+        0.62,
+        0.0,
+        -1.76
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_turntable-1",
+      "assetId": "jpop_turntable",
+      "assetVersion": 1,
+      "file": "furniture/jpop_turntable.glb",
+      "position": [
+        0.34,
+        0.56,
+        -1.76
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_table_lamp-1",
+      "assetId": "jpop_table_lamp",
+      "assetVersion": 1,
+      "file": "furniture/jpop_table_lamp.glb",
+      "position": [
+        1.152,
+        0.56,
+        -1.74
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_liquor_cabinet-1",
+      "assetId": "jpop_liquor_cabinet",
+      "assetVersion": 1,
+      "file": "furniture/jpop_liquor_cabinet.glb",
+      "position": [
+        -0.86,
+        0.0,
+        -1.78
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_coffee_table-1",
+      "assetId": "jpop_coffee_table",
+      "assetVersion": 1,
+      "file": "furniture/jpop_coffee_table.glb",
+      "position": [
+        -0.135,
+        0.0,
+        0.405
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_rug-1",
+      "assetId": "jpop_rug",
+      "assetVersion": 1,
+      "file": "furniture/jpop_rug.glb",
+      "position": [
+        0.15,
+        0.0,
+        0.25
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_beanbag-1",
+      "assetId": "jpop_beanbag",
+      "assetVersion": 1,
+      "file": "furniture/jpop_beanbag.glb",
+      "position": [
+        1.3,
+        0.0,
+        0.2
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_floor_lamp-1",
+      "assetId": "jpop_floor_lamp",
+      "assetVersion": 1,
+      "file": "furniture/jpop_floor_lamp.glb",
+      "position": [
+        -1.78,
+        0.0,
+        -0.98
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_tower_speaker-1",
+      "assetId": "jpop_tower_speaker",
+      "assetVersion": 1,
+      "file": "furniture/jpop_tower_speaker.glb",
+      "position": [
+        -1.7962,
+        0.0,
+        0.93
+      ],
+      "rotationY": 1.5708,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_keyboard-1",
+      "assetId": "jpop_keyboard",
+      "assetVersion": 1,
+      "file": "furniture/jpop_keyboard.glb",
+      "position": [
+        -1.76,
+        -0.0035,
+        1.55
+      ],
+      "rotationY": 1.5708,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_guitar-1",
+      "assetId": "jpop_guitar",
+      "assetVersion": 1,
+      "file": "furniture/jpop_guitar.glb",
+      "position": [
+        1.7228,
+        0.0195,
+        -1.7844
+      ],
+      "rotationY": -0.55,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_poster-1",
+      "assetId": "jpop_poster",
+      "assetVersion": 1,
+      "file": "furniture/jpop_poster.glb",
+      "position": [
+        -0.86,
+        1.07,
+        -1.9825
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_gallery_wall-1",
+      "assetId": "jpop_gallery_wall",
+      "assetVersion": 1,
+      "file": "furniture/jpop_gallery_wall.glb",
+      "position": [
+        0.6213,
+        1.049,
+        -1.955
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_album_frame-1",
+      "assetId": "jpop_album_frame",
+      "assetVersion": 1,
+      "file": "furniture/jpop_album_frame.glb",
+      "position": [
+        0.788,
+        0.56,
+        -1.7281
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_left_frames-1",
+      "assetId": "jpop_left_frames",
+      "assetVersion": 1,
+      "file": "furniture/jpop_left_frames.glb",
+      "position": [
+        -1.9875,
+        1.25,
+        1.66
+      ],
+      "rotationY": 1.5708,
+      "scale": 1,
+      "placement": "total/jpop_room.blend (design2_jpop)"
+    },
+    {
+      "instanceId": "jpop_martian_plush-1",
+      "assetId": "jpop_martian_plush",
+      "assetVersion": 1,
+      "file": "furniture/jpop_martian_plush.glb",
+      "position": [
+        1.7384,
+        0.0,
+        -0.2384
+      ],
+      "rotationY": 0.7854,
+      "scale": 1,
+      "placement": "team's Martian_Plush.blend, leaning on the beanbag"
+    }
+  ]
+}
