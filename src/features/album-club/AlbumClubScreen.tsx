@@ -55,6 +55,8 @@ export default function AlbumClubScreen() {
   const router = useRouter();
   const theme = useAppContext();
   const { colors, darkMode } = theme;
+  // Clubs are shared between users, so they are only readable when logged in.
+  const loggedIn = !!theme.session;
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [clubs, setClubs] = useState<Club[]>([]);
@@ -74,6 +76,13 @@ export default function AlbumClubScreen() {
   const [creating, setCreating] = useState(false);
 
   const loadData = useCallback(async () => {
+    // Logged out: nothing to load (the database refuses it); the log-in prompt shows instead.
+    if (!loggedIn) {
+      setClubs([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
 
@@ -91,7 +100,7 @@ export default function AlbumClubScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loggedIn]);
 
   useFocusEffect(
     useCallback(() => {
@@ -286,8 +295,25 @@ export default function AlbumClubScreen() {
           <ThemeButton {...theme} />
         </View>
 
+        {/* Logged out: ask to log in instead of loading clubs */}
+        {!loggedIn && (
+          <View style={styles.signInCard}>
+            <Ionicons name="lock-closed-outline" size={26} color={colors.caption} />
+            <Text style={styles.signInTitle}>Log in to join Album Clubs</Text>
+            <Text style={styles.signInText}>
+              Clubs are shared with other Spholio listeners, so you need to be logged in to see or create one.
+            </Text>
+            <TouchableOpacity
+              style={[styles.createButton, styles.signInButton]}
+              onPress={() => router.navigate("/profile")}
+            >
+              <Text style={styles.createButtonText}>Log in on Profile</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Create Button */}
-        {!showForm && (
+        {loggedIn && !showForm && (
           <TouchableOpacity style={styles.createButton} onPress={openForm}>
             <Ionicons name="add" size={20} color={colors.buttonText} />
             <Text style={styles.createButtonText}>Create a Club</Text>
@@ -295,7 +321,7 @@ export default function AlbumClubScreen() {
         )}
 
         {/* Create Club Form */}
-        {showForm && (
+        {loggedIn && showForm && (
           <View style={styles.form}>
             <Text style={styles.formTitle}>Create a Club</Text>
 
@@ -425,11 +451,11 @@ export default function AlbumClubScreen() {
         )}
 
         {/* Loading */}
-        {loading && (
+        {loggedIn && loading && (
           <ActivityIndicator size="large" color={colors.accent} style={styles.loading} />
         )}
 
-        {!loading && (
+        {loggedIn && !loading && (
           <>
             {/* Active Clubs */}
             <View style={styles.section}>
@@ -686,6 +712,28 @@ function createStyles(c: Palette) {
     },
     loading: {
       marginVertical: 30,
+    },
+    signInCard: {
+      backgroundColor: c.card,
+      borderRadius: 16,
+      padding: 22,
+      alignItems: "center",
+      gap: 10,
+    },
+    signInTitle: {
+      ...TYPE.section,
+      color: c.text,
+      textAlign: "center",
+    },
+    signInText: {
+      fontSize: 13,
+      lineHeight: 20,
+      color: c.caption,
+      textAlign: "center",
+    },
+    signInButton: {
+      alignSelf: "stretch",
+      marginTop: 8,
     },
   });
 }
