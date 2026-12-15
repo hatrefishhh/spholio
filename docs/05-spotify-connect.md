@@ -14,7 +14,7 @@
 4. App 用 Expo Linking 開啟 HTTPS Spotify 授權頁（iPhone 預設瀏覽器）。使用 `user-read-private` 最小身分 scope。這是「綁定既有 Spholio 帳號」，不是 Supabase 的 Spotify 社群登入，因此不用開啟 Supabase Auth Spotify Provider。
 5. Spotify 返回 **Supabase HTTPS callback**：`https://PROJECT_REF.supabase.co/functions/v1/spotify-connect/callback`。GitHub Pages 不是 OAuth callback，也不接收 code/token。
 6. DB 用單一 UPDATE 原子地消耗尚未過期 state；只有一次可取得 verifier。後端換 token、呼叫 `/v1/me`，再以交易鎖檢查該請求仍是最新且未過期，寫入正確 user_id。不同 Spholio 帳號不能搶用同一 Spotify ID。
-7. 只有資料庫寫入成功才 303 轉址到 `https://hatrefishhh.github.io/spholio-connect/?status=success`。拒絕、失效、重複綁定與服務失敗有各自提示。網址只有固定狀態碼。
+7. 只有資料庫寫入成功才 303 轉址到 `https://hatrefishhh.github.io/spholio-connect/?status=success`。拒絕、失效、重複綁定、不在 Spotify 測試名單（`not-allowed`，`/v1/me` 回 403）與服務失敗有各自提示。網址只有固定狀態碼。
 8. 使用者手動返回 Expo Go。AppState `active` 或「更新狀態」呼叫 `{"action":"status"}`，更新顯示名稱／連結狀態。App 重開也會重讀。
 
 ## Supabase 部署

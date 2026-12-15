@@ -66,6 +66,25 @@ const fetchSpotify = (url: string, init: RequestInit) =>
     signal: AbortSignal.timeout(15000),
   });
 
+// Spotify's own reason for a failed Web API call, for the logs.
+// Error bodies hold a status and a message, never tokens; cut to 200 characters anyway.
+async function spotifyReason(response: Response): Promise<string> {
+  try {
+    const text = await response.text();
+    try {
+      const body = JSON.parse(text);
+      const message =
+        body?.error?.message ?? body?.error_description ?? body?.error;
+      if (typeof message === 'string') return message.slice(0, 200);
+    } catch {
+      // not JSON: fall through to the raw text
+    }
+    return text.slice(0, 200);
+  } catch {
+    return 'unreadable response';
+  }
+}
+
 // Spotify token type
 type Tokens = {
   access_token: string;
@@ -346,7 +365,18 @@ Deno.serve(async (request) => {
       );
 
       if (!response.ok) {
-        throw new Error('Profile unavailable');
+        console.error('Spotify profile rejected:', {
+          status: response.status,
+          reason: await spotifyReason(response),
+        });
+
+        // Development Mode: Spotify answers 403 for accounts that are not on the
+        // app's User Management allowlist (authorizing still succeeds for them).
+        if (response.status === 403) {
+          return finish('not-allowed');
+        }
+
+        throw new Error(`Profile unavailable (HTTP ${response.status})`);
       }
 
       const profile = await response.json();
