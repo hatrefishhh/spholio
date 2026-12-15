@@ -22,6 +22,11 @@ export type RoomLighting = {
   hemisphere: { sky: string; ground: string; intensity: number };
   lights: RoomLight[];
   fixtures: FixturePart[];
+  /**
+   * Emissive intensity of glowing materials, by material-name prefix
+   * (e.g. Glow_FloorLamp: lamp shades are lit at night, not in the afternoon).
+   */
+  glow?: Record<string, number>;
 };
 
 export type RoomDefinition = {
@@ -31,6 +36,11 @@ export type RoomDefinition = {
   /** layout file path -> Metro asset id */
   files: Record<string, number>;
   lighting: RoomLighting;
+  /**
+   * Lighting in dark mode; `lighting` is then the light-mode one. In the models,
+   * nodes named *__night show only in dark mode and *__day only in light mode.
+   */
+  nightLighting?: RoomLighting;
   /** The room's box in metres; the camera keeps all of it in view. */
   bounds: Bounds;
 };

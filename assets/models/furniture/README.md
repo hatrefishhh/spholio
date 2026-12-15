@@ -67,3 +67,33 @@
 | `kpop_bts_poster.glb` | `12_bts_Poster.blend` | 0.75 × 0.055 × 0.75 | 702 | 0.14 MB | 掛牆（書桌上方） |
 | `kpop_twice_frame.glb` | `15_twice_Frame.blend` | 0.37 × 0.065 × 0.37 | 702 | 0.07 MB | 掛牆；背板內縮 1 mm |
 | `kpop_twice_poster.glb` | `16_twice_Poster.blend` | 0.75 × 0.055 × 0.75 | 702 | 0.22 MB | 掛牆（書桌上方） |
+
+## J-pop Room
+
+由 `design2_jpop/total/jpop_room.blend`（Blender 5.0）轉出，2026-12-15，assetVersion 1。
+
+- 每件放在原點（底部中心），正面朝 +Z；擺放位置直接取自組好的場景，見 `assets/models/jpop_room_layout.json`
+- 燈光跟著 App 主題：淺色模式是午後（陽光從左牆窗戶進來，燈都沒開），深色模式是晚上（立燈、檯燈、蘑菇燈、蠟燭、燈串、畫燈），見 `src/features/genre-room/rooms/jpopRoomLighting.ts`
+- 名稱以 `Glow_` 開頭的材質（燈罩、燈泡、蠟燭火焰、鍵盤螢幕、畫燈）由 App 依主題設定發光強度；名稱以 `__night` 結尾的物件（蠟燭火焰）只在深色模式出現
+- `jpop_turntable.glb` 內含動畫 `RecordSpin`（唱片 33⅓ rpm 順時針、無限循環），App 用 AnimationMixer 播放，播放時畫面每秒重畫約 30 次
+- 整間約 6.8 萬面，合計 3.0 MB；所有材質都是 three.js 標準材質，玻璃（酒櫃門、蠟燭杯）用半透明
+- 海報、專輯封面、地毯用的是真實作品的圖（`design2_jpop/album/`），公開發佈前要換成原創圖案；換圖時改 `design2_jpop/textures/` 再重新匯出
+
+| 檔案 | 來源 | 尺寸 X × Y × Z（m，Blender 方向） | 三角面 | 檔案大小 | 備註 |
+|---|---|---|---|---|---|
+| `jpop_credenza.glb` | `01_Credenza.blend` | 1.4 × 0.42 × 0.56 | 644 | 0.06 MB | 唱片櫃，含黑膠唱片與書 |
+| `jpop_turntable.glb` | `02_Turntable.blend` | 0.46 × 0.36 × 0.131 | 740 | 0.10 MB | 放在唱片櫃上（離地 0.56 m）；唱盤 `Turntable_Record` 有旋轉動畫 |
+| `jpop_table_lamp.glb` | `03_Table_Lamp.blend` | 0.26 × 0.26 × 0.3 | 128 | 0.01 MB | 唱片櫃上的檯燈；燈罩 `Glow_TableLamp` |
+| `jpop_liquor_cabinet.glb` | `04_Liquor_Cabinet.blend` | 0.95 × 0.4 × 1.14 | 5,180 | 0.29 MB | 梅酒、清酒、拍立得相機、蘑菇燈（`Glow_MushroomLamp`）；玻璃門半透明 |
+| `jpop_coffee_table.glb` | `05_Coffee_Table.blend` | 1.67 × 1.23 × 0.594 | 2,988 | 0.13 MB | 茶具、香氛蠟燭、書、乾燥花、兩個坐墊；火焰 `Candle_Flames__night` 只在深色模式出現 |
+| `jpop_rug.glb` | `06_Rug.blend` | 2.4 × 0.99 × 0.014 | 12 | 0.04 MB | 圖案為 Prema 毛巾照片 |
+| `jpop_beanbag.glb` | `07_Beanbag.blend` | 1.1 × 1.07 × 0.639 | 4,368 | 0.10 MB | |
+| `jpop_floor_lamp.glb` | `08_Floor_Lamp.blend` | 0.48 × 0.48 × 1.73 | 1,600 | 0.04 MB | 紙燈罩 `Glow_FloorLamp`；夜晚的主光源 |
+| `jpop_tower_speaker.glb` | `09_Tower_Speaker.blend` | 0.345 × 0.358 × 1.21 | 5,564 | 0.18 MB | 含頂上的黃金葛；靠左牆，rotationY = π/2 |
+| `jpop_keyboard.glb` | `10_Keyboard.blend` | 1.14 × 0.3 × 0.816 | 374 | 0.04 MB | 含 X 型琴架；螢幕 `Glow_KeyboardScreen`；靠左牆，rotationY = π/2 |
+| `jpop_guitar.glb` | `11_Acoustic_Guitar.blend` | 0.503 × 0.493 × 1.24 | 540 | 0.04 MB | 斜靠在右後牆角 |
+| `jpop_poster.glb` | `12_Poster.blend` | 0.8 × 0.036 × 1.1 | 14 | 0.03 MB | 掛牆（酒櫃上方） |
+| `jpop_gallery_wall.glb` | `13_Album_Gallery_Wall.blend` | 1.9 × 0.11 × 1.27 | 1,024 | 0.65 MB | 專輯牆：7 個相框、層板上 3 張、2 張黑膠、黃銅畫燈（`Glow_PictureLight`） |
+| `jpop_album_frame.glb` | `14_Album_Frame.blend` | 0.34 × 0.0855 × 0.339 | 14 | 0.07 MB | 斜靠在唱片櫃上的專輯 |
+| `jpop_left_frames.glb` | `15_Album_Frames_Left_Wall.blend` | 0.34 × 0.027 × 0.74 | 28 | 0.04 MB | 左牆鍵盤上方的兩個相框；rotationY = π/2 |
+| `jpop_martian_plush.glb` | `Martian_Plush.blend`（隊友） | 0.496 × 0.232 × 0.928 | 30,604 | 0.66 MB | 縮成 0.9 m，靠在懶骨頭上（傾斜 12° 已做進模型）；毛絨（Curves）無法放進 glTF；細分降到 1 級並減面，約 49 萬 → 30,604；程序材質改成單色 |

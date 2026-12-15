@@ -1,15 +1,33 @@
 /* R3F JSX uses Three.js property names. */
 /* eslint-disable react/no-unknown-property */
-import { useLoader } from '@react-three/fiber/native';
+import { useFrame, useLoader, useThree } from '@react-three/fiber/native';
 import { useEffect, useMemo } from 'react';
-import { Object3D } from 'three';
+import { AnimationMixer, Object3D, type Material, type Mesh, type MeshStandardMaterial } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import type { FixturePart, RoomLight, Vec3 } from './rooms/rockRoomLighting';
-import type { RoomDefinition } from './rooms/types';
+import type { RoomDefinition, RoomLighting } from './rooms/types';
+
+// While something in the room moves, redraw about this often (the canvas
+// otherwise draws only when the view changes).
+const ANIMATION_FPS = 30;
+
+/** The lighting for the app theme: a room may have its own for dark mode. */
+export const lightingFor = (room: RoomDefinition, dark: boolean): RoomLighting =>
+  dark && room.nightLighting ? room.nightLighting : room.lighting;
 
 // Loads the room shell and every piece of furniture, placed as in the layout.
-export function RoomModel({ room, onLoaded }: { room: RoomDefinition; onLoaded: () => void }) {
+// `dark` picks the theme's version of the room: glowing materials (lighting.glow)
+// and the parts named *__night / *__day.
+export function RoomModel({
+  room,
+  dark = false,
+  onLoaded,
+}: {
+  room: RoomDefinition;
+  dark?: boolean;
+  onLoaded: () => void;
+}) {
   const { layout, files } = room;
   const paths = useMemo(
     () => [layout.environment.file, ...layout.items.map((item) => item.file)],
@@ -18,22 +36,59 @@ export function RoomModel({ room, onLoaded }: { room: RoomDefinition; onLoaded: 
   // Native Fiber resolves Metro asset ids through expo-asset.
   const gltfs = useLoader(GLTFLoader, paths.map((path) => files[path]) as unknown as string[]) as GLTF[];
 
-  const objects = useMemo(() => {
+  const { objects, mixers } = useMemo(() => {
     const shell = gltfs[0].scene.clone(true);
     shell.position.set(...layout.environment.position);
+    const mixers: AnimationMixer[] = [];
     const furniture = layout.items.map((item, index) => {
-      const object = gltfs[index + 1].scene.clone(true);
+      const gltf = gltfs[index + 1];
+      const object = gltf.scene.clone(true);
       object.position.set(...item.position);
       object.rotation.y = item.rotationY;
       object.scale.setScalar(item.scale);
+      // Animations stored in the model (e.g. the J-pop room's spinning record) loop forever.
+      if (gltf.animations.length > 0) {
+        const mixer = new AnimationMixer(object);
+        for (const clip of gltf.animations) mixer.clipAction(clip).play();
+        mixers.push(mixer);
+      }
       return object;
     });
-    return [shell, ...furniture];
+    return { objects: [shell, ...furniture], mixers };
   }, [gltfs, layout]);
 
   useEffect(() => {
     onLoaded();
   }, [onLoaded]);
+
+  const invalidate = useThree((state) => state.invalidate);
+  const glow = lightingFor(room, dark).glow;
+  useEffect(() => {
+    for (const root of objects) {
+      root.traverse((node) => {
+        if (node.name.endsWith('__night')) node.visible = dark;
+        else if (node.name.endsWith('__day')) node.visible = !dark;
+        if (!glow || !(node as Mesh).isMesh) return;
+        for (const material of ([] as Material[]).concat((node as Mesh).material)) {
+          const prefix = Object.keys(glow).find((key) => material.name.startsWith(key));
+          if (prefix !== undefined && 'emissiveIntensity' in material) {
+            (material as MeshStandardMaterial).emissiveIntensity = glow[prefix];
+          }
+        }
+      });
+    }
+    invalidate();
+  }, [objects, dark, glow, invalidate]);
+
+  useFrame((_, delta) => {
+    // After a pause (tab hidden), skip ahead instead of jumping a long way.
+    for (const mixer of mixers) mixer.update(Math.min(delta, 0.1));
+  });
+  useEffect(() => {
+    if (mixers.length === 0) return;
+    const timer = setInterval(() => invalidate(), 1000 / ANIMATION_FPS);
+    return () => clearInterval(timer);
+  }, [mixers, invalidate]);
 
   return (
     <>
@@ -56,6 +111,21 @@ function resolvePosition(light: RoomLight, room: RoomDefinition): Vec3 {
     }
   }
   return light.position;
+}
+
+function DirectionalLight({ light }: { light: Extract<RoomLight, { kind: 'directional' }> }) {
+  const target = useMemo(() => {
+    const object = new Object3D();
+    object.position.set(...light.target);
+    return object;
+  }, [light.target]);
+
+  return (
+    <>
+      <primitive object={target} />
+      <directionalLight position={light.position} target={target} color={light.color} intensity={light.intensity} />
+    </>
+  );
 }
 
 function SpotLight({ light }: { light: Extract<RoomLight, { kind: 'spot' }> }) {
@@ -82,19 +152,22 @@ function SpotLight({ light }: { light: Extract<RoomLight, { kind: 'spot' }> }) {
   );
 }
 
-// Every light comes from a lamp in the room; `on` switches them all.
+// Every light comes from a lamp in the room (or the sky); `on` switches them all.
 // `background` replaces the room's own backdrop colour (GenreRoom passes the
 // app theme's background so the room sits on the same colour as other tabs).
+// `dark` picks the room's dark-mode lighting when it has one.
 export function RoomLights({
   room,
   on,
   background,
+  dark = false,
 }: {
   room: RoomDefinition;
   on: boolean;
   background?: string;
+  dark?: boolean;
 }) {
-  const { lighting } = room;
+  const lighting = lightingFor(room, dark);
   return (
     <>
       <color attach="background" args={[background ?? lighting.background]} />
@@ -105,6 +178,8 @@ export function RoomLights({
         lighting.lights.map((light) =>
           light.kind === 'spot' ? (
             <SpotLight key={light.id} light={light} />
+          ) : light.kind === 'directional' ? (
+            <DirectionalLight key={light.id} light={light} />
           ) : (
             <pointLight
               key={light.id}

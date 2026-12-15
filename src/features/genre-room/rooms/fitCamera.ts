@@ -2,19 +2,31 @@ import { Vector3, type OrthographicCamera } from 'three';
 
 import type { Vec3 } from './rockRoomLighting';
 
-export type Orbit = { azimuth: number; elevation: number; zoom: number };
+export type Orbit = {
+  azimuth: number;
+  elevation: number;
+  zoom: number;
+  /** Sideways and upward shift of the view, in metres along the camera's own axes
+   * (for looking around when zoomed in). fitOrbitCamera keeps it inside the room. */
+  panX?: number;
+  panY?: number;
+};
 export type Bounds = { min: Vec3; max: Vec3 };
 /** Canvas size in pixels, and how much of its top and bottom is covered by overlays. */
 export type View = { width: number; height: number; top?: number; bottom?: number };
 
 const corner = new Vector3();
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /**
  * Puts the orthographic camera on its orbit around the room and sizes the view in
  * metres so the room's whole box fits the part of the screen between the top and
  * bottom overlays, centred there, at any angle, with `margin` to spare.
- * `zoom` above 1 moves in from that fit. Only ratios of the pixel sizes are used,
- * so the result does not depend on how the platform measures pixels.
+ * `zoom` above 1 moves in from that fit, and `panX`/`panY` then slide the view; the
+ * pan is limited (and written back to `orbit`) so the room's box always fills the
+ * view: at the zoom where the whole room fits, there is nothing to pan.
+ * Only ratios of the pixel sizes are used, so the result does not depend on how
+ * the platform measures pixels. Returns the size of one pixel in metres.
  */
 export function fitOrbitCamera(
   camera: OrthographicCamera,
@@ -62,4 +74,13 @@ export function fitOrbitCamera(
   camera.bottom = -(half + bottom * perPixel);
   camera.zoom = 1;
   camera.updateProjectionMatrix();
+
+  const maxPanX = Math.max(0, halfWidth * margin - (view.width / 2) * perPixel);
+  const maxPanY = Math.max(0, halfHeight * margin - half);
+  orbit.panX = clamp(orbit.panX ?? 0, -maxPanX, maxPanX);
+  orbit.panY = clamp(orbit.panY ?? 0, -maxPanY, maxPanY);
+  camera.translateX(orbit.panX);
+  camera.translateY(orbit.panY);
+  camera.updateMatrixWorld();
+  return perPixel;
 }
